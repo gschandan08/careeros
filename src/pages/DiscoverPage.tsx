@@ -1,206 +1,295 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, Compass, LoaderCircle, Sparkles } from 'lucide-react';
-import { Badge, Button, Card } from '../components/ui/Card';
+import { ArrowRight, Check, CheckCircle2, Compass, Loader2, Sparkles } from 'lucide-react';
+import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
+import { CAREER_TRACKS, DISCOVERY_QUIZ_QUESTIONS } from '../data/demoPersona';
 import { useCareerDNA } from '../hooks/useCareerDNA';
-import type { AppRoute } from '../types/career';
-import { findMatchingSkillProficiency } from '../utils/careerCalculations';
 import { discoverCareers } from '../services/ai/engines';
 import type { CareerDiscoveryResult, EngineRun } from '../services/ai/types';
+import type { AppRoute } from '../types/career';
 
 interface DiscoverPageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
 export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
-  const { dna, trackSuitabilities, selectTargetTrack } = useCareerDNA();
-  const [aiResult, setAiResult] = useState<EngineRun<CareerDiscoveryResult> | null>(null);
-  const [resultVersion, setResultVersion] = useState('');
-  const [loading, setLoading] = useState(false);
+  const { dna, trackSuitabilities, selectTargetTrack, saveQuizAnswers } = useCareerDNA();
 
-  const runDiscovery = async () => {
-    setLoading(true);
-    const requestedVersion = dna.updatedAt;
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>(dna.quizAnswers ?? {});
+  const [quizSaved, setQuizSaved] = useState(false);
+
+  const [aiRun, setAiRun] = useState<EngineRun<CareerDiscoveryResult> | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const handleSelectQuizOption = (questionId: string, optionId: string) => {
+    setQuizAnswers((prev) => ({ ...prev, [questionId]: optionId }));
+    setQuizSaved(false);
+  };
+
+  const handleSaveQuiz = () => {
+    const derived = new Set<string>();
+    for (const question of DISCOVERY_QUIZ_QUESTIONS) {
+      const chosenId = quizAnswers[question.id];
+      const option = question.options.find((opt) => opt.id === chosenId);
+      if (option) {
+        option.interests.forEach((tag) => derived.add(tag));
+      }
+    }
+    saveQuizAnswers(quizAnswers, Array.from(derived));
+    setQuizSaved(true);
+  };
+
+  const handleRunDiscoveryAI = async () => {
+    setAiLoading(true);
     try {
       const result = await discoverCareers(dna);
-      setAiResult(result);
-      setResultVersion(requestedVersion);
+      setAiRun(result);
     } finally {
-      setLoading(false);
+      setAiLoading(false);
     }
   };
-  const showAiResult = aiResult !== null && resultVersion === dna.updatedAt;
+
+  const answeredCount = Object.keys(quizAnswers).length;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">
-            Discover Engineering Directions
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Suitability scores are dynamically calculated from {dna.name || 'your'} skills,
-            interests ({dna.interests.join(', ') || 'none selected'}), and target readiness.
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={() => onNavigate('roadmap')}>
-          View Active Roadmap
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      <SectionHeader
+        title="Career Discovery"
+        subtitle="Test engineering directions against your real interests, skills, and short hands-on experiments."
+        action={
+          <Button size="sm" onClick={handleRunDiscoveryAI} disabled={aiLoading}>
+            {aiLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            {aiLoading ? 'Analyzing Career DNA…' : 'Run AI Career Discovery'}
+          </Button>
+        }
+      />
 
-      <Card className="border-violet-500/20 p-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Sparkles className="h-4 w-4 text-violet-300" />
-              AI Career Discovery
+      {aiRun && (
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+            <div className="flex items-center gap-2">
+              <Compass className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                Career Discovery Shortlist
+              </h2>
             </div>
-            <p className="mt-1 text-xs text-slate-400">An explainable shortlist based on your saved Career DNA. Scores are relative fit estimates, not probabilities.</p>
+            <div className="flex items-center gap-2">
+              <Badge tone={aiRun.source === 'gemini' ? 'emerald' : 'slate'}>
+                {aiRun.source === 'gemini' ? 'Gemini Verified' : 'Deterministic Fallback'}
+              </Badge>
+              <Badge tone="blue" className="font-mono">
+                Profile {aiRun.data.profile_completeness}%
+              </Badge>
+            </div>
           </div>
-          <Button size="sm" disabled={loading} onClick={() => void runDiscovery()}>
-            {loading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-            {loading ? 'Analyzing…' : showAiResult ? 'Refresh shortlist' : 'Explore with AI'}
+
+          {aiRun.message && (
+            <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+              {aiRun.message}
+            </p>
+          )}
+
+          <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+            {aiRun.data.summary}
+          </p>
+
+          {aiRun.data.recommendations.length > 0 && (
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {aiRun.data.recommendations.map((rec) => {
+                const track = CAREER_TRACKS.find((t) => t.id === rec.track_id);
+                const isSelected = dna.targetTrackId === rec.track_id;
+                return (
+                  <div
+                    key={rec.track_id}
+                    className="flex flex-col justify-between rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge tone="slate">#{rec.rank}</Badge>
+                        <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                          {rec.fit_score}/100 · {rec.confidence}
+                        </span>
+                      </div>
+                      <div className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                        {track?.title ?? rec.track_id}
+                      </div>
+                      <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                        {rec.fit_summary}
+                      </p>
+                      <div className="rounded-lg bg-zinc-50 p-2.5 text-[11px] text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                        <span className="font-medium text-zinc-900 dark:text-zinc-200">
+                          Mini-experiment:{' '}
+                        </span>
+                        {rec.experiment}
+                      </div>
+                    </div>
+                    <Button
+                      variant={isSelected ? 'secondary' : 'primary'}
+                      size="sm"
+                      className="mt-4 w-full"
+                      onClick={() => selectTargetTrack(rec.track_id, true)}
+                      disabled={isSelected}
+                    >
+                      {isSelected ? 'Active Direction' : 'Adopt This Track'}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {aiRun.data.clarifying_questions.length > 0 && (
+            <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Questions to sharpen fit:
+              </div>
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-zinc-600 dark:text-zinc-400">
+                {aiRun.data.clarifying_questions.map((q, idx) => (
+                  <li key={idx}>{q}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
+
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+              Career Clarity Quiz ({answeredCount}/{DISCOVERY_QUIZ_QUESTIONS.length})
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Answer 4 quick preference questions to refine your Career DNA interests and re-rank
+              track fit immediately.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant={quizSaved ? 'secondary' : 'primary'}
+            onClick={handleSaveQuiz}
+            disabled={answeredCount === 0}
+          >
+            {quizSaved ? (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                Interests Updated
+              </>
+            ) : (
+              'Apply Quiz to Career DNA'
+            )}
           </Button>
         </div>
-        {showAiResult && aiResult && (
-          <div className="mt-4 space-y-3 border-t border-slate-800 pt-4" aria-live="polite">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={aiResult.source === 'gemini' ? 'violet' : 'slate'}>{aiResult.source === 'gemini' ? 'Gemini response validated' : 'Deterministic fallback'}</Badge>
-              <span className="text-xs text-slate-400">Profile completeness estimate: {aiResult.data.profile_completeness}%</span>
-            </div>
-            {aiResult.message && <p className="text-xs text-amber-200">{aiResult.message}</p>}
-            <p className="text-xs leading-relaxed text-slate-300">{aiResult.data.summary}</p>
-            {aiResult.data.recommendations.length > 0 ? (
-              <div className="grid gap-3 lg:grid-cols-3">
-                {aiResult.data.recommendations.map((item) => {
-                  const track = trackSuitabilities.find((candidate) => candidate.track.id === item.track_id)?.track;
-                  if (!track) return null;
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {DISCOVERY_QUIZ_QUESTIONS.map((q, idx) => (
+            <div
+              key={q.id}
+              className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+            >
+              <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                {idx + 1}. {q.question}
+              </div>
+              <div className="mt-3 space-y-1.5">
+                {q.options.map((opt) => {
+                  const chosen = quizAnswers[q.id] === opt.id;
                   return (
-                    <div key={item.track_id} className="rounded-lg border border-slate-800 bg-[#080D1A] p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-semibold text-white">{item.rank}. {track.title}</div>
-                          <div className="mt-1 text-[10px] uppercase tracking-wide text-slate-500">Fit estimate · {item.confidence} confidence</div>
-                        </div>
-                        <span className="font-mono text-sm text-violet-300">{item.fit_score}</span>
-                      </div>
-                      <p className="mt-2 text-xs leading-relaxed text-slate-300">{item.fit_summary}</p>
-                      {item.unknowns.length > 0 && <p className="mt-2 text-[11px] text-slate-400">Unknowns: {item.unknowns.join('; ')}</p>}
-                      <p className="mt-2 text-[11px] text-blue-200">Try: {item.experiment}</p>
-                      {item.track_id !== dna.targetTrackId && (
-                        <Button className="mt-3 w-full" size="sm" variant="secondary" onClick={() => selectTargetTrack(item.track_id, false)}>
-                          <Compass className="h-3.5 w-3.5" /> Set as target
-                        </Button>
-                      )}
-                    </div>
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectQuizOption(q.id, opt.id)}
+                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                        chosen
+                          ? 'border-indigo-600 bg-indigo-50 font-medium text-indigo-800 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-200'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {chosen && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
                   );
                 })}
               </div>
-            ) : (
-              <div className="rounded-lg border border-slate-800 bg-[#080D1A] p-3">
-                <Badge tone="amber">More information needed</Badge>
-                <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-slate-300">
-                  {aiResult.data.clarifying_questions.map((question) => <li key={question}>{question}</li>)}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
+            </div>
+          ))}
+        </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {trackSuitabilities.map(({ track, suitabilityScore, gapSkills, explanation }) => {
-          const isCurrentTarget = dna.targetTrackId === track.id;
-          return (
-            <Card
-              key={track.id}
-              className={`flex flex-col justify-between p-5 ${
-                isCurrentTarget ? 'border-blue-500/50 bg-[#101930]' : ''
-              }`}
-            >
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-white">{track.title}</h2>
-                      {isCurrentTarget && (
-                        <Badge tone="blue">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Active Target
-                        </Badge>
-                      )}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+            All Engineering Tracks
+          </h2>
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            Ranked by live Career DNA alignment
+          </span>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {trackSuitabilities.map((item) => {
+            const isTarget = dna.targetTrackId === item.track.id;
+            return (
+              <Card key={item.track.id} className="flex flex-col justify-between p-5">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+                          {item.track.title}
+                        </h3>
+                        {isTarget && <Badge tone="blue">Active</Badge>}
+                      </div>
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        {item.track.tagline}
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs text-slate-400">{track.tagline}</p>
+                    <span className="font-mono text-sm font-semibold text-indigo-600 dark:text-indigo-400">
+                      {item.suitabilityScore}%
+                    </span>
                   </div>
 
-                  <div className="shrink-0 rounded-lg border border-slate-700/80 bg-[#080D1A] px-3 py-1.5 text-right">
-                    <div className="font-mono text-lg font-semibold text-blue-400">
-                      {suitabilityScore}%
-                    </div>
-                    <div className="text-[10px] uppercase tracking-wider text-slate-500">
-                      Match
-                    </div>
-                  </div>
-                </div>
+                  <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    {item.explanation}
+                  </p>
 
-                <p className="text-xs leading-relaxed text-slate-300">{track.description}</p>
-
-                <div className="rounded-lg border border-slate-800 bg-[#080D1A] p-3 text-xs">
-                  <div className="flex items-center gap-1.5 font-medium text-violet-300">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Why this fits your Career DNA
-                  </div>
-                  <p className="mt-1 leading-relaxed text-slate-300">{explanation}</p>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-slate-300">
-                    Required Stack vs. Current Proficiency
-                  </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {track.requiredSkills.map((req) => {
-                      const owned = findMatchingSkillProficiency(dna, req.name);
-                      const met = owned >= req.targetProficiency;
-                      const partial = owned > 0 && !met;
+                    {item.track.requiredSkills.map((sk) => {
+                      const matched = item.matchedSkills.includes(sk.name);
                       return (
-                        <Badge key={req.name} tone={met ? 'emerald' : partial ? 'blue' : 'slate'}>
-                          {req.name}
-                          <span className="font-mono opacity-80">
-                            {owned > 0 ? `${owned}%` : '0%'} / {req.targetProficiency}%
-                          </span>
+                        <Badge key={sk.name} tone={matched ? 'emerald' : 'slate'}>
+                          {sk.name}
                         </Badge>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="text-[11px] text-slate-400">
-                  <span className="font-medium text-slate-300">Market context:</span>{' '}
-                  {track.demandNote}
+                <div className="mt-5 flex items-center justify-between border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {item.matchedSkills.length}/{item.track.requiredSkills.length} baseline skills
+                  </span>
+                  {isTarget ? (
+                    <Button variant="secondary" size="sm" onClick={() => onNavigate('roadmap')}>
+                      Open Roadmap
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => selectTargetTrack(item.track.id, true)}
+                    >
+                      Select Direction
+                    </Button>
+                  )}
                 </div>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
-                <span className="text-xs text-slate-400">
-                  {gapSkills.length > 0
-                    ? `${gapSkills.length} skill gap(s) identified`
-                    : 'All core baseline skills covered'}
-                </span>
-                {isCurrentTarget ? (
-                  <Button variant="secondary" size="sm" onClick={() => onNavigate('learn')}>
-                    Close Gaps in Learn
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                ) : (
-                  <Button size="sm" onClick={() => selectTargetTrack(track.id, true)}>
-                    <Compass className="h-3.5 w-3.5" />
-                    Set as Target Direction
-                  </Button>
-                )}
-              </div>
-            </Card>
-          );
-        })}
+              </Card>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

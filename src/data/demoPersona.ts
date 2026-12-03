@@ -1,8 +1,10 @@
 import type {
   CareerDNA,
   CareerTrack,
+  InterviewPrepQuestion,
   LearningModule,
   OpportunityItem,
+  ProjectIdeaTemplate,
   RoadmapMilestone,
 } from '../types/career';
 
@@ -90,6 +92,219 @@ export const CAREER_TRACKS: CareerTrack[] = [
       'Deploy a stateless service to Google Cloud Run',
     ],
     idealForInterests: ['Cloud & DevOps', 'Backend Development', 'Systems Programming'],
+  },
+];
+
+export const DISCOVERY_QUIZ_QUESTIONS: {
+  id: string;
+  question: string;
+  options: { id: string; label: string; interests: string[]; trackHint: string }[];
+}[] = [
+  {
+    id: 'q-work',
+    question: 'When you open a software project, which part excites you most?',
+    options: [
+      { id: 'apis', label: 'Designing APIs, data models, and server logic', interests: ['Backend Development'], trackHint: 'backend-engineering' },
+      { id: 'ui', label: 'Crafting interactive screens and user flows', interests: ['Web Development', 'Product Design'], trackHint: 'fullstack-product' },
+      { id: 'ai', label: 'Teaching software to analyze data or reason with AI', interests: ['AI', 'Data Engineering'], trackHint: 'ai-ml-systems' },
+      { id: 'infra', label: 'Automating builds, Linux servers, and cloud reliability', interests: ['Cloud & DevOps', 'Systems Programming'], trackHint: 'cloud-devops' },
+    ],
+  },
+  {
+    id: 'q-problem',
+    question: 'Which kind of challenge feels most rewarding to solve?',
+    options: [
+      { id: 'perf', label: 'Making slow database queries and endpoints fast', interests: ['Backend Development', 'Systems Programming'], trackHint: 'backend-engineering' },
+      { id: 'product', label: 'Turning a rough idea into a clean, usable web app', interests: ['Web Development'], trackHint: 'fullstack-product' },
+      { id: 'eval', label: 'Evaluating datasets, models, or prompt accuracy', interests: ['AI', 'Data Engineering'], trackHint: 'ai-ml-systems' },
+      { id: 'deploy', label: 'Debugging containers, networking, and CI pipelines', interests: ['Cloud & DevOps'], trackHint: 'cloud-devops' },
+    ],
+  },
+  {
+    id: 'q-artifact',
+    question: 'Which project would you proudly demo in an interview?',
+    options: [
+      { id: 'ledger', label: 'A tested REST API with auth and PostgreSQL', interests: ['Backend Development'], trackHint: 'backend-engineering' },
+      { id: 'saas', label: 'A responsive React + TypeScript product dashboard', interests: ['Web Development', 'Product Design'], trackHint: 'fullstack-product' },
+      { id: 'assistant', label: 'An evaluated AI study assistant or document parser', interests: ['AI'], trackHint: 'ai-ml-systems' },
+      { id: 'pipeline', label: 'A Dockerized multi-service deployment with CI/CD', interests: ['Cloud & DevOps'], trackHint: 'cloud-devops' },
+    ],
+  },
+  {
+    id: 'q-learning',
+    question: 'How do you prefer to learn a new technical concept?',
+    options: [
+      { id: 'docs', label: 'Reading protocol specs and writing clean backend code', interests: ['Backend Development'], trackHint: 'backend-engineering' },
+      { id: 'visual', label: 'Building visual prototypes and seeing instant UI feedback', interests: ['Web Development'], trackHint: 'fullstack-product' },
+      { id: 'notebooks', label: 'Running experiments on datasets and measuring scores', interests: ['AI', 'Data Engineering'], trackHint: 'ai-ml-systems' },
+      { id: 'terminal', label: 'Working inside the Linux terminal and shell scripts', interests: ['Cloud & DevOps', 'Systems Programming'], trackHint: 'cloud-devops' },
+    ],
+  },
+];
+
+export const PROJECT_IDEA_CATALOG: ProjectIdeaTemplate[] = [
+  {
+    id: 'idea-be-tracker-api',
+    title: 'Student Internship & Application Tracker API',
+    trackId: 'backend-engineering',
+    complexity: 'Intermediate',
+    estimatedHours: 24,
+    skills: ['Python', 'REST APIs (FastAPI / Node)', 'SQL & Databases', 'Git & Linux'],
+    description:
+      'Build a clean REST API with FastAPI + PostgreSQL for tracking job applications, status transitions, and search filters with automated pytest tests.',
+    deliverables: [
+      'Normalized SQL schema with foreign keys & indexes',
+      'Authenticated CRUD endpoints + Pydantic validation',
+      'At least 10 automated API tests + README setup guide',
+    ],
+  },
+  {
+    id: 'idea-be-rate-limiter',
+    title: 'URL Shortener & Analytics Service',
+    trackId: 'backend-engineering',
+    complexity: 'Intermediate',
+    estimatedHours: 20,
+    skills: ['Python', 'REST APIs (FastAPI / Node)', 'SQL & Databases', 'Data Structures & Algorithms'],
+    description:
+      'Design a high-throughput URL shortener with collision-safe slug encoding, rate limiting, and click analytics queries.',
+    deliverables: [
+      'Deterministic base62 slug generation & redirect endpoint',
+      'Per-IP rate limiter middleware and error handling',
+      'Indexed analytics queries + load-test summary',
+    ],
+  },
+  {
+    id: 'idea-ai-doc-eval',
+    title: 'Structured Study Notes Q&A & Evaluation Harness',
+    trackId: 'ai-ml-systems',
+    complexity: 'Intermediate',
+    estimatedHours: 28,
+    skills: ['Python', 'Machine Learning Foundations', 'REST APIs (FastAPI / Node)', 'SQL & Databases'],
+    description:
+      'Wrap an extractive/LLM syllabus Q&A pipeline inside FastAPI and ship a 20-question benchmark suite measuring groundedness and latency.',
+    deliverables: [
+      'Chunking + retrieval pipeline with citation output',
+      'Automated JSON schema validation & fallback handling',
+      'Reproducible evaluation table comparing 2 prompt versions',
+    ],
+  },
+  {
+    id: 'idea-ai-expense-classifier',
+    title: 'Hostel & Student Expense Categorizer ML Service',
+    trackId: 'ai-ml-systems',
+    complexity: 'Beginner',
+    estimatedHours: 16,
+    skills: ['Python', 'Machine Learning Foundations', 'SQL & Databases'],
+    description:
+      'Train a lightweight scikit-learn text classifier on categorized expense notes, log precision/recall, and expose a prediction endpoint.',
+    deliverables: [
+      'Cleaned dataset split with baseline vs tuned F1 score',
+      'FastAPI /predict endpoint with input validation',
+      'Confusion matrix summary documented in README',
+    ],
+  },
+  {
+    id: 'idea-fs-campus-board',
+    title: 'Campus Study Group & Resource Hub',
+    trackId: 'fullstack-product',
+    complexity: 'Intermediate',
+    estimatedHours: 28,
+    skills: ['HTML', 'CSS', 'JavaScript / TypeScript', 'REST APIs (FastAPI / Node)', 'SQL & Databases'],
+    description:
+      'Full-stack React + TypeScript application backed by a relational SQL API where students organize exam notes, schedules, and study sessions.',
+    deliverables: [
+      'Responsive TypeScript UI with accessible form states',
+      'REST API with search, filtering, and persistence',
+      'Deployed demo + clear architecture README',
+    ],
+  },
+  {
+    id: 'idea-cd-container-stack',
+    title: 'Containerized API + Postgres CI/CD Blueprint',
+    trackId: 'cloud-devops',
+    complexity: 'Intermediate',
+    estimatedHours: 22,
+    skills: ['Git & Linux', 'Docker & Containers', 'Python', 'REST APIs (FastAPI / Node)'],
+    description:
+      'Package a Python API and PostgreSQL database with multi-stage Dockerfiles, health checks, GitHub Actions CI, and Cloud Run deployment docs.',
+    deliverables: [
+      'Multi-stage Dockerfile + docker-compose.yml',
+      'GitHub Actions workflow running lint + tests on PR',
+      'Health endpoint, structured logs, and runbook',
+    ],
+  },
+];
+
+export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
+  {
+    id: 'iq-be-1',
+    trackId: 'backend-engineering',
+    category: 'Technical',
+    question: 'Explain the difference between SQL indexing, primary keys, and foreign keys with a real query example.',
+    tip: 'Walk through how a B-Tree index speeds up WHERE lookups while adding small write overhead.',
+  },
+  {
+    id: 'iq-be-2',
+    trackId: 'backend-engineering',
+    category: 'Technical',
+    question: 'How do you design idempotent REST endpoints and choose between 400, 401, 403, 404, and 409 status codes?',
+    tip: 'Give concrete examples from an API project you built or plan to build.',
+  },
+  {
+    id: 'iq-be-3',
+    trackId: 'backend-engineering',
+    category: 'System & Project',
+    question: 'Walk through one project in your portfolio: what broke during testing and how did you debug it?',
+    tip: 'Use Situation → Technical Root Cause → Fix → Measurable Verification.',
+  },
+  {
+    id: 'iq-ai-1',
+    trackId: 'ai-ml-systems',
+    category: 'Technical',
+    question: 'How do you evaluate an AI feature reliably so you know a prompt or model change actually improved quality?',
+    tip: 'Mention frozen test cases, schema validation, failure taxonomy, and deterministic checks.',
+  },
+  {
+    id: 'iq-ai-2',
+    trackId: 'ai-ml-systems',
+    category: 'Technical',
+    question: 'When is precision more important than recall, and how do you handle overfitting on small datasets?',
+    tip: 'Tie your answer to a concrete classification or retrieval use case.',
+  },
+  {
+    id: 'iq-fs-1',
+    trackId: 'fullstack-product',
+    category: 'Technical',
+    question: 'How do you manage loading, error, and optimistic states cleanly when a React frontend talks to a REST API?',
+    tip: 'Discuss aborting stale requests, validating payloads, and preserving form state on failure.',
+  },
+  {
+    id: 'iq-fs-2',
+    trackId: 'fullstack-product',
+    category: 'System & Project',
+    question: 'How do you structure TypeScript types shared between UI components and backend API responses?',
+    tip: 'Explain runtime validation at boundaries so malformed API payloads never crash the UI.',
+  },
+  {
+    id: 'iq-cd-1',
+    trackId: 'cloud-devops',
+    category: 'Technical',
+    question: 'Why use multi-stage Docker builds, and what happens inside a container when a process listens on localhost vs 0.0.0.0?',
+    tip: 'Highlight smaller attack surface, faster cold starts, and Cloud Run/Docker networking.',
+  },
+  {
+    id: 'iq-gen-1',
+    trackId: 'all',
+    category: 'Behavioral',
+    question: 'Tell me about yourself and why you are targeting this engineering track right now.',
+    tip: 'Keep it under 75 seconds: academic baseline → 1–2 concrete projects → what you are actively building next.',
+  },
+  {
+    id: 'iq-gen-2',
+    trackId: 'all',
+    category: 'Behavioral',
+    question: 'How do you manage semester exams alongside consistent daily technical upskilling?',
+    tip: 'Reference your realistic weekly study-hour budget and how you scope milestones to fit it.',
   },
 ];
 
@@ -485,6 +700,32 @@ export const DEFAULT_LEARNING_MODULES: LearningModule[] = [
       'Structured prompting, embeddings, evaluation rubrics, and wrapping AI capabilities inside reliable backend APIs.',
     topics: ['Structured JSON outputs', 'Vector similarity basics', 'Latency & token budgeting', 'Prompt evaluation tests'],
   },
+  {
+    id: 'lm-js-ts',
+    title: 'TypeScript & Modern React UI',
+    skillName: 'JavaScript / TypeScript',
+    category: 'Web & Frontend',
+    priority: 'Recommended',
+    estimatedHours: 24,
+    completedHours: 0,
+    status: 'Not Started',
+    summary:
+      'Strict TypeScript types, component composition, accessible forms, and resilient API state handling.',
+    topics: ['TypeScript interfaces & generics', 'Hooks & derived state', 'Accessible forms & validation', 'API error boundaries'],
+  },
+  {
+    id: 'lm-docker-cloud',
+    title: 'Docker Containers & Cloud Deployment',
+    skillName: 'Docker & Containers',
+    category: 'CS Fundamentals',
+    priority: 'Stretch',
+    estimatedHours: 18,
+    completedHours: 0,
+    status: 'Not Started',
+    summary:
+      'Package applications with multi-stage Dockerfiles, local Compose stacks, and stateless cloud runtimes.',
+    topics: ['Multi-stage Dockerfiles', 'Docker Compose networking', 'Health checks & env secrets', 'CI/CD checks'],
+  },
 ];
 
 export const DEMO_OPPORTUNITIES: OpportunityItem[] = [
@@ -574,6 +815,12 @@ export const ARJUN_DEMO_PERSONA: CareerDNA = {
     year: 'Second year',
     cgpa: 7.4,
     institution: 'Demo Engineering Institute (Sample Profile)',
+  },
+  personalDetails: {
+    location: 'Hyderabad, India',
+    headline: 'Second-year B.Tech CSE student building Python & SQL backend systems',
+    bio: 'Focusing on clean REST APIs, relational data modeling, and practical developer utilities while preparing for a backend engineering internship.',
+    modePreference: 'hybrid',
   },
   interests: ['Backend Development', 'AI'],
   primaryGoal: 'Secure a backend development internship',
@@ -676,6 +923,17 @@ export const ARJUN_DEMO_PERSONA: CareerDNA = {
     },
   ],
   savedOpportunityIds: ['opp-backend-intern-saas'],
+  customOpportunities: [],
+  applicationTracker: {
+    'opp-backend-intern-saas': {
+      status: 'Preparing',
+      notes: 'Building FastAPI + SQL project before internship cycle.',
+      updatedAt: '2026-12-02',
+    },
+  },
+  agentMessages: [],
+  quizAnswers: {},
+  interviewCheckedIds: [],
   updatedAt: '2026-12-02T07:30:00.000Z',
 };
 
@@ -692,6 +950,7 @@ export function createBlankCareerDNA(): CareerDNA {
       cgpa: 7.5,
       institution: '',
     },
+    personalDetails: {},
     interests: ['Backend Development'],
     primaryGoal: '',
     targetTrackId: 'backend-engineering',
@@ -710,6 +969,11 @@ export function createBlankCareerDNA(): CareerDNA {
     achievements: [],
     activities: [],
     savedOpportunityIds: [],
+    customOpportunities: [],
+    applicationTracker: {},
+    agentMessages: [],
+    quizAnswers: {},
+    interviewCheckedIds: [],
     updatedAt: new Date().toISOString(),
   };
 }

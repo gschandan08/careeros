@@ -1,82 +1,95 @@
-import React, { useState } from 'react';
-import { Bot, Cpu, Send, User } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Bot,
+  Loader2,
+  Send,
+  ShieldAlert,
+  Trash2,
+  User,
+} from 'lucide-react';
 import { Badge, Button, Card } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
-import { generateSimulatedAgentReply } from '../services/aiAgentService';
-import type { AgentMessage } from '../types/career';
+import { askCareerAgent } from '../services/ai/engines';
+import type { AgentMessage, AppRoute } from '../types/career';
 
-const SUGGESTED_PROMPTS = [
-  'Audit my internship readiness',
-  'Build a 2-hour/day study plan',
-  'What project should I build next?',
-  'Compare Backend vs AI tracks for me',
-];
-
-function renderFormattedText(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <strong key={idx} className="font-semibold text-white">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
+interface AgentPageProps {
+  onNavigate?: (route: AppRoute) => void;
 }
 
-export function AgentPage() {
-  const { dna, readiness } = useCareerDNA();
+const SUGGESTED_PROMPTS = [
+  'Audit my current readiness & priority skill gaps',
+  'Build a realistic 5-day weekly study plan for me',
+  'What portfolio project should I build next?',
+  'Compare my top two career tracks honestly',
+];
 
-  const [messages, setMessages] = useState<AgentMessage[]>(() => [
-    {
-      id: 'msg-welcome',
-      sender: 'agent',
-      content: `Phase 1 Local Career Agent ready. I am reading live from ${
-        dna.name || 'your'
-      } Career DNA (${dna.academic.degree} ${dna.academic.branch}, ${
-        dna.academic.year
-      }, Readiness ${readiness.overallScore}/100).\n\nNote: This is a deterministic Phase 1 simulation — Gemini API integration will connect in Phase 2.`,
-      timestamp: 'Now',
-      referencedSnapshot: {
-        readinessScore: readiness.overallScore,
-        goal: dna.primaryGoal,
-      },
-    },
-  ]);
+export function AgentPage({ onNavigate }: AgentPageProps) {
+  const { dna, targetTrack, readiness, saveAgentMessages, clearAgentMessages } = useCareerDNA();
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const storedMessages = dna.agentMessages ?? [];
+  const messages: AgentMessage[] =
+    storedMessages.length > 0
+      ? storedMessages
+      : [
+          {
+            id: 'msg-welcome',
+            sender: 'agent',
+            content: `Hello ${dna.name || 'there'}. I am your CareerOS AI Career Agent, grounded strictly in your saved Career DNA (${targetTrack.title}, ${readiness.overallScore}/100 estimate, ${dna.dailyStudyHours}h/day).\n\nAsk about your skill gaps, weekly study schedule, next project, or track trade-offs. I will never fabricate live job openings or mutate your profile without your confirmation.`,
+            timestamp: 'Ready',
+            source: 'fallback',
+            confidence: 'high',
+          },
+        ];
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, loading]);
 
   const sendPrompt = async (promptText: string) => {
     const trimmed = promptText.trim();
     if (!trimmed || loading) return;
 
+    const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const userMsg: AgentMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
       content: trimmed,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: nowLabel,
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const baseHistory = storedMessages.length > 0 ? storedMessages : [];
+    const nextWithUser = [...baseHistory, userMsg];
+    saveAgentMessages(nextWithUser);
     setInput('');
     setLoading(true);
 
     try {
-      const reply = await generateSimulatedAgentReply(trimmed, dna);
+      const recentTurns = nextWithUser.slice(-8).map((m) => ({
+        role: m.sender,
+        text: m.content,
+      }));
+      const run = await askCareerAgent(dna, trimmed, recentTurns);
+
       const agentMsg: AgentMessage = {
         id: `agent-${Date.now()}`,
         sender: 'agent',
-        content: reply,
+        content: run.data.answer,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        referencedSnapshot: {
-          readinessScore: readiness.overallScore,
-          goal: dna.primaryGoal,
-        },
+        source: run.source,
+        intent: run.data.intent,
+        confidence: run.data.confidence,
+        evidenceRefs: run.data.evidence_refs,
+        uncertainties: run.data.uncertainties,
+        clarifyingQuestions: run.data.clarifying_questions,
+        suggestedActions: run.data.suggested_actions,
+        safetyFlags: run.data.safety_flags,
       };
-      setMessages((prev) => [...prev, agentMsg]);
+      saveAgentMessages([...nextWithUser, agentMsg]);
     } finally {
       setLoading(false);
     }
@@ -88,58 +101,119 @@ export function AgentPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] min-h-[480px] flex-col gap-4">
+    <div className="flex h-[calc(100vh-8rem)] min-h-[500px] flex-col gap-4">
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-white">AI Career Agent</h1>
-            <Badge tone="violet">Phase 1 Local Simulation</Badge>
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              AI Career Agent
+            </h1>
+            <Badge tone="blue">career_agent.v1</Badge>
           </div>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Reads your live Career DNA state locally. No external LLM or Gemini API is called in
-            Phase 1.
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            Grounded in your Career DNA ({targetTrack.title} · {readiness.overallScore}/100) with
+            validated JSON contracts and offline fallback. Chat history persists locally.
           </p>
         </div>
 
-        <div className="flex max-w-full items-center gap-2 self-start rounded-lg border border-slate-800 bg-[#0F1629] px-3 py-1.5 text-xs text-slate-300 sm:self-auto">
-          <Cpu className="h-3.5 w-3.5 shrink-0 text-blue-400" />
-          <span className="truncate">Context: {dna.name || 'Student'} · {readiness.overallScore}/100 DNA</span>
-        </div>
+        {storedMessages.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={clearAgentMessages}>
+            <Trash2 className="h-3.5 w-3.5" />
+            Clear Chat
+          </Button>
+        )}
       </div>
 
-      {/* Chat Container */}
       <Card className="flex flex-1 flex-col overflow-hidden">
         <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {messages.map((msg) => {
             const isAgent = msg.sender === 'agent';
+            const activeFlags = (msg.safetyFlags ?? []).filter((f) => f !== 'none');
+
             return (
               <div
                 key={msg.id}
                 className={`flex gap-3 ${isAgent ? 'justify-start' : 'justify-end'}`}
               >
                 {isAgent && (
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-400">
-                    <Bot className="h-4 w-4" />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 text-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-indigo-400">
+                    <Bot className="h-3.5 w-3.5" />
                   </div>
                 )}
 
                 <div
-                  className={`max-w-[85%] rounded-xl border px-4 py-3 text-xs leading-relaxed sm:max-w-[75%] ${
+                  className={`max-w-[88%] rounded-xl border px-4 py-3 text-xs leading-relaxed sm:max-w-[78%] ${
                     isAgent
-                      ? 'border-slate-800 bg-[#080D1A] text-slate-200'
-                      : 'border-blue-500/30 bg-blue-600/20 text-blue-50'
+                      ? 'border-zinc-200 bg-zinc-50/70 text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-200'
+                      : 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                   }`}
                 >
-                  <div className="whitespace-pre-line">{renderFormattedText(msg.content)}</div>
-                  <div className="mt-2 flex items-center justify-between gap-4 text-[10px] text-slate-500">
-                    <span>{isAgent ? 'Simulated Advisor (Local)' : dna.name || 'You'}</span>
+                  <div className="whitespace-pre-line">{msg.content}</div>
+
+                  {isAgent && activeFlags.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                      <span>Safety notice: {activeFlags.map((f) => f.replace(/_/g, ' ')).join(', ')}</span>
+                    </div>
+                  )}
+
+                  {isAgent && msg.uncertainties && msg.uncertainties.length > 0 && (
+                    <div className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Note: {msg.uncertainties[0]}
+                    </div>
+                  )}
+
+                  {isAgent && msg.suggestedActions && msg.suggestedActions.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {msg.suggestedActions.map((act, idx) => (
+                        <button
+                          key={`${act.title}-${idx}`}
+                          type="button"
+                          onClick={() => {
+                            if (act.target_route && onNavigate) {
+                              onNavigate(act.target_route);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-indigo-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-indigo-300 dark:hover:bg-zinc-800"
+                        >
+                          <span>{act.title}</span>
+                          {act.target_route && <ArrowRight className="h-3 w-3" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {isAgent && msg.clarifyingQuestions && msg.clarifyingQuestions.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-zinc-200/80 pt-2 dark:border-zinc-800">
+                      {msg.clarifyingQuestions.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => void sendPrompt(q)}
+                          className="rounded-md bg-white px-2 py-1 text-left text-[11px] text-zinc-600 underline-offset-2 hover:underline dark:bg-zinc-950 dark:text-zinc-400"
+                        >
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-2 flex items-center justify-between gap-3 text-[10px] opacity-65">
+                    <span>
+                      {isAgent
+                        ? msg.source === 'gemini'
+                          ? 'Gemini Verified'
+                          : 'Grounded Local Fallback'
+                        : dna.name || 'You'}
+                    </span>
                     <span>{msg.timestamp}</span>
                   </div>
                 </div>
 
                 {!isAgent && (
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300">
-                    <User className="h-4 w-4" />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                    <User className="h-3.5 w-3.5" />
                   </div>
                 )}
               </div>
@@ -147,17 +221,15 @@ export function AgentPage() {
           })}
 
           {loading && (
-            <div className="flex items-center gap-3 text-xs text-slate-400">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-400">
-                <Bot className="h-4 w-4 animate-pulse" />
-              </div>
-              <span>Analyzing Career DNA locally...</span>
+            <div className="flex items-center gap-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+              <span>Consulting Career Agent against your Career DNA…</span>
             </div>
           )}
+          <div ref={bottomRef} />
         </div>
 
-        {/* Prompt chips & composer */}
-        <div className="border-t border-slate-800/80 bg-[#0B1120] p-3.5 sm:p-4 space-y-3">
+        <div className="space-y-2.5 border-t border-zinc-200 bg-zinc-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60 sm:p-4">
           <div className="flex flex-wrap gap-1.5">
             {SUGGESTED_PROMPTS.map((prompt) => (
               <button
@@ -165,7 +237,7 @@ export function AgentPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => void sendPrompt(prompt)}
-                className="rounded-lg border border-slate-700/80 bg-[#0F1629] px-2.5 py-1 text-[11px] text-slate-300 transition-colors hover:border-blue-500/50 hover:text-white disabled:opacity-50"
+                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] text-zinc-600 transition-colors hover:border-zinc-400 hover:text-zinc-950 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
               >
                 {prompt}
               </button>
@@ -177,8 +249,8 @@ export function AgentPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about your readiness score, study plan, next project, or career track..."
-              className="flex-1 rounded-lg border border-slate-700 bg-[#060913] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+              placeholder="Ask about skill gaps, weekly schedule, project ideas, or eligibility…"
+              className="flex-1 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
             />
             <Button type="submit" size="md" disabled={loading || !input.trim()}>
               <Send className="h-3.5 w-3.5" />

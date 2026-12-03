@@ -7,22 +7,30 @@ import {
 import type {
   AchievementItem,
   ActivityLogItem,
+  AgentActionSuggestion,
+  AgentMessage,
+  ApplicationStatus,
+  ApplicationTrackEntry,
   AppRoute,
   CareerDNA,
   LearningModule,
   LearningStatus,
   MilestonePhase,
   MilestoneStatus,
+  OpportunityCategory,
+  OpportunityItem,
+  PersonalDetails,
   ProjectComplexity,
   ProjectItem,
   ProjectStatus,
   RoadmapMilestone,
   SkillCategory,
   SkillItem,
+  WorkModePreference,
 } from '../types/career';
 import { levelFromProficiency } from './careerCalculations';
 
-const STORAGE_KEY = 'careeros_career_dna_v1';
+export const STORAGE_KEY = 'careeros_career_dna_v1';
 
 const VALID_TRACK_IDS = new Set(CAREER_TRACKS.map((t) => t.id));
 const VALID_SKILL_CATEGORIES = new Set<SkillCategory>([
@@ -61,6 +69,26 @@ const VALID_ACHIEVEMENT_CATS = new Set<AchievementItem['category']>([
   'Competition',
   'Community',
 ]);
+const VALID_OPPORTUNITY_CATS = new Set<OpportunityCategory>([
+  'Internship',
+  'Hackathon',
+  'Scholarship',
+  'Competition',
+]);
+const VALID_APP_STATUSES = new Set<ApplicationStatus>([
+  'Saved',
+  'Preparing',
+  'Applied',
+  'Interviewing',
+  'Offer',
+  'Archived',
+]);
+const VALID_WORK_MODES = new Set<WorkModePreference>([
+  'remote',
+  'hybrid',
+  'onsite',
+  'flexible',
+]);
 const VALID_ROUTES = new Set<AppRoute>([
   'landing',
   'onboarding',
@@ -87,6 +115,49 @@ function toFiniteNumber(value: unknown, fallback: number, min: number, max: numb
 function toStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+}
+
+function optionalText(value: unknown, maxLength = 300): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, maxLength) : undefined;
+}
+
+function optionalIsoDate(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed) && Number.isFinite(Date.parse(`${trimmed}T00:00:00Z`))) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+function optionalUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.slice(0, 300);
+  if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`.slice(0, 300);
+  return undefined;
+}
+
+function sanitizePersonalDetails(raw: unknown): PersonalDetails {
+  if (!isPlainObject(raw)) return {};
+  const modePreference = VALID_WORK_MODES.has(raw.modePreference as WorkModePreference)
+    ? (raw.modePreference as WorkModePreference)
+    : undefined;
+  return {
+    email: optionalText(raw.email, 120),
+    phone: optionalText(raw.phone, 32),
+    location: optionalText(raw.location, 120),
+    headline: optionalText(raw.headline, 160),
+    bio: optionalText(raw.bio, 500),
+    githubUrl: optionalUrl(raw.githubUrl),
+    linkedinUrl: optionalUrl(raw.linkedinUrl),
+    portfolioUrl: optionalUrl(raw.portfolioUrl),
+    modePreference,
+    targetDate: optionalIsoDate(raw.targetDate),
+  };
 }
 
 function sanitizeSkills(raw: unknown): SkillItem[] | null {
@@ -188,6 +259,8 @@ function sanitizeProjects(raw: unknown): ProjectItem[] {
         ? (item.complexity as ProjectComplexity)
         : 'Beginner',
       evidenceSummary: typeof item.evidenceSummary === 'string' ? item.evidenceSummary : '',
+      repoUrl: optionalUrl(item.repoUrl),
+      demoUrl: optionalUrl(item.demoUrl),
       updatedAt:
         typeof item.updatedAt === 'string' && item.updatedAt
           ? item.updatedAt
@@ -223,6 +296,129 @@ function sanitizeActivities(raw: unknown): ActivityLogItem[] {
     }));
 }
 
+function sanitizeCustomOpportunities(raw: unknown): OpportunityItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => isPlainObject(item) && typeof item.title === 'string' && item.title.trim().length > 0)
+    .slice(0, 40)
+    .map((item, idx) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `user-opp-${idx}`,
+      title: (item.title as string).trim(),
+      organization: optionalText(item.organization, 120) ?? 'Personal Opportunity',
+      category: VALID_OPPORTUNITY_CATS.has(item.category as OpportunityCategory)
+        ? (item.category as OpportunityCategory)
+        : 'Internship',
+      targetYears: toStringArray(item.targetYears),
+      minCgpa:
+        item.minCgpa !== undefined && item.minCgpa !== null && item.minCgpa !== ''
+          ? toFiniteNumber(item.minCgpa, 0, 0, 10)
+          : undefined,
+      relevantSkills: toStringArray(item.relevantSkills),
+      relevantTracks: toStringArray(item.relevantTracks).filter((id) => VALID_TRACK_IDS.has(id)),
+      cycleNote: optionalText(item.cycleNote, 140) ?? 'User-added opportunity',
+      mode: optionalText(item.mode, 80) ?? 'Unspecified',
+      location: optionalText(item.location, 100),
+      summary: optionalText(item.summary, 400) ?? '',
+      isDemoSample: false,
+      userUrl: optionalUrl(item.userUrl),
+      userDeadline: optionalIsoDate(item.userDeadline),
+    }));
+}
+
+function sanitizeApplicationTracker(raw: unknown): Record<string, ApplicationTrackEntry> {
+  if (!isPlainObject(raw)) return {};
+  const result: Record<string, ApplicationTrackEntry> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!key.trim() || !isPlainObject(value)) continue;
+    if (!VALID_APP_STATUSES.has(value.status as ApplicationStatus)) continue;
+    result[key] = {
+      status: value.status as ApplicationStatus,
+      deadline: optionalIsoDate(value.deadline),
+      notes: optionalText(value.notes, 300),
+      updatedAt:
+        typeof value.updatedAt === 'string' && value.updatedAt
+          ? value.updatedAt
+          : new Date().toISOString().slice(0, 10),
+    };
+  }
+  return result;
+}
+
+function sanitizeAgentMessages(raw: unknown): AgentMessage[] {
+  if (!Array.isArray(raw)) return [];
+  const validActionTypes = new Set<AgentActionSuggestion['action_type']>([
+    'navigate',
+    'run_engine',
+    'create_draft',
+    'practice_task',
+    'verify_external',
+  ]);
+  const validActionRoutes = new Set(['discover', 'roadmap', 'learn', 'projects', 'opportunities', 'profile']);
+  return raw
+    .filter(
+      (item): item is Record<string, unknown> =>
+        isPlainObject(item) &&
+        (item.sender === 'user' || item.sender === 'agent') &&
+        typeof item.content === 'string' &&
+        item.content.trim().length > 0
+    )
+    .slice(-40)
+    .map((item, idx) => {
+      const actions: AgentActionSuggestion[] | undefined = Array.isArray(item.suggestedActions)
+        ? item.suggestedActions
+            .filter(
+              (a): a is Record<string, unknown> =>
+                isPlainObject(a) &&
+                validActionTypes.has(a.action_type as AgentActionSuggestion['action_type']) &&
+                typeof a.title === 'string' &&
+                typeof a.description === 'string'
+            )
+            .slice(0, 3)
+            .map((a) => ({
+              action_type: a.action_type as AgentActionSuggestion['action_type'],
+              title: a.title as string,
+              description: a.description as string,
+              target_route:
+                typeof a.target_route === 'string' && validActionRoutes.has(a.target_route)
+                  ? (a.target_route as AgentActionSuggestion['target_route'])
+                  : null,
+              requires_confirmation: Boolean(a.requires_confirmation),
+            }))
+        : undefined;
+
+      return {
+        id: typeof item.id === 'string' && item.id ? item.id : `msg-restored-${idx}`,
+        sender: item.sender as 'user' | 'agent',
+        content: (item.content as string).slice(0, 2200),
+        timestamp: typeof item.timestamp === 'string' ? item.timestamp : 'Saved',
+        source: item.source === 'gemini' || item.source === 'fallback' ? item.source : undefined,
+        intent: typeof item.intent === 'string' ? item.intent : undefined,
+        confidence:
+          item.confidence === 'low' || item.confidence === 'medium' || item.confidence === 'high'
+            ? item.confidence
+            : undefined,
+        evidenceRefs: Array.isArray(item.evidenceRefs) ? toStringArray(item.evidenceRefs) : undefined,
+        uncertainties: Array.isArray(item.uncertainties) ? toStringArray(item.uncertainties) : undefined,
+        clarifyingQuestions: Array.isArray(item.clarifyingQuestions)
+          ? toStringArray(item.clarifyingQuestions).slice(0, 2)
+          : undefined,
+        suggestedActions: actions,
+        safetyFlags: Array.isArray(item.safetyFlags) ? toStringArray(item.safetyFlags) : undefined,
+      };
+    });
+}
+
+function sanitizeStringRecord(raw: unknown): Record<string, string> {
+  if (!isPlainObject(raw)) return {};
+  const result: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string' && v.trim()) {
+      result[k] = v.trim();
+    }
+  }
+  return result;
+}
+
 export function sanitizeCareerDNA(raw: unknown): CareerDNA {
   if (!isPlainObject(raw)) {
     return ARJUN_DEMO_PERSONA;
@@ -254,7 +450,7 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
     isDemoPersona,
     onboardingCompleted:
       typeof raw.onboardingCompleted === 'boolean' ? raw.onboardingCompleted : true,
-    name: raw.name.trim() || ARJUN_DEMO_PERSONA.name,
+    name: raw.name.trim() || (isDemoPersona ? ARJUN_DEMO_PERSONA.name : 'Student'),
     academic: {
       degree:
         typeof rawAcademic.degree === 'string' && rawAcademic.degree.trim()
@@ -272,8 +468,11 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
       institution:
         typeof rawAcademic.institution === 'string'
           ? rawAcademic.institution
-          : ARJUN_DEMO_PERSONA.academic.institution,
+          : isDemoPersona
+            ? ARJUN_DEMO_PERSONA.academic.institution
+            : '',
     },
+    personalDetails: sanitizePersonalDetails(raw.personalDetails),
     interests:
       Array.isArray(raw.interests) && toStringArray(raw.interests).length > 0
         ? toStringArray(raw.interests)
@@ -300,11 +499,27 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
         : [],
     activities: Array.isArray(raw.activities) ? sanitizeActivities(raw.activities) : [],
     savedOpportunityIds: toStringArray(raw.savedOpportunityIds),
+    customOpportunities: sanitizeCustomOpportunities(raw.customOpportunities),
+    applicationTracker: sanitizeApplicationTracker(raw.applicationTracker),
+    agentMessages: sanitizeAgentMessages(raw.agentMessages),
+    quizAnswers: sanitizeStringRecord(raw.quizAnswers),
+    interviewCheckedIds: toStringArray(raw.interviewCheckedIds),
     updatedAt:
       typeof raw.updatedAt === 'string' && raw.updatedAt
         ? raw.updatedAt
         : new Date().toISOString(),
   };
+}
+
+export function validateImportedCareerDNA(raw: unknown): { ok: true; data: CareerDNA } | { ok: false; error: string } {
+  if (!isPlainObject(raw)) {
+    return { ok: false, error: 'Imported file must be a JSON object.' };
+  }
+  if (typeof raw.name !== 'string' || !Array.isArray(raw.skills)) {
+    return { ok: false, error: 'Missing required Career DNA fields (name and skills array).' };
+  }
+  const sanitized = sanitizeCareerDNA({ ...raw, isDemoPersona: false });
+  return { ok: true, data: sanitized };
 }
 
 export function loadCareerDNA(): CareerDNA {

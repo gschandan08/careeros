@@ -1,15 +1,17 @@
 import {
   ArrowRight,
+  BookOpen,
   Bot,
+  Briefcase,
   Compass,
-  Dna,
+  Database,
   FolderGit2,
-  Layers,
   Map,
   ShieldCheck,
-  Terminal,
+  UserCheck,
 } from 'lucide-react';
 import { Badge, Button, Card } from '../components/ui/Card';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import type { AppRoute } from '../types/career';
 
@@ -19,30 +21,53 @@ interface LandingPageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-const PILLARS = [
+const MODULES: {
+  id: AppRoute;
+  title: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   {
-    icon: Dna,
-    title: 'Unified Career DNA',
-    description:
-      'Your academics, skills, projects, and study bandwidth live in one shared profile — every module reads and updates the same state.',
-  },
-  {
+    id: 'discover',
+    title: 'Discover & Clarity Quiz',
+    desc: 'Compare engineering tracks against your real interests, coursework, and hands-on experiments.',
     icon: Compass,
-    title: 'Direction & Gap Clarity',
-    description:
-      'Compare engineering tracks against your actual skills and CGPA instead of guessing what recruiters expect in Year 2 or 3.',
   },
   {
+    id: 'roadmap',
+    title: 'Adaptive Roadmap',
+    desc: 'Week-by-week plans paced to your realistic study hours with a built-in 15% debugging buffer.',
     icon: Map,
-    title: 'Calibrated Roadmaps',
-    description:
-      'Milestones adapt to your daily study hours so a 2-hour/day schedule turns into realistic weekly execution.',
   },
   {
+    id: 'learn',
+    title: 'Learn & Skill Gaps',
+    desc: 'Distinguish self-reported skills from unknown areas and log focused study sessions.',
+    icon: BookOpen,
+  },
+  {
+    id: 'projects',
+    title: 'Projects & Proof',
+    desc: 'Turn skill gaps into matched, portfolio-grade builds with repository and demo links.',
     icon: FolderGit2,
-    title: 'Proof Over Certificates',
-    description:
-      'Track projects by complexity and skills demonstrated, turning beginner coursework scripts into internship-grade engineering proof.',
+  },
+  {
+    id: 'opportunities',
+    title: 'Opportunities & Tracker',
+    desc: 'Evaluate fit transparently and track your own internship, hackathon, and grant applications.',
+    icon: Briefcase,
+  },
+  {
+    id: 'profile',
+    title: 'Career Profile & Resume',
+    desc: 'Store personal details locally, export Markdown resumes, and practice track interview prompts.',
+    icon: UserCheck,
+  },
+  {
+    id: 'agent',
+    title: 'AI Career Agent',
+    desc: 'Context-aware advisor grounded strictly in your Career DNA — never inventing fake openings.',
+    icon: Bot,
   },
 ];
 
@@ -51,182 +76,154 @@ export function LandingPage({
   onExploreDemo,
   onNavigate,
 }: LandingPageProps) {
-  const { dna, loadDemoPersona } = useCareerDNA();
-
-  const handleDemoClick = () => {
-    loadDemoPersona();
-    onExploreDemo();
-  };
+  const { dna, readiness, loadDemoPersona } = useCareerDNA();
 
   return (
-    <div className="min-h-screen bg-[#060913] text-slate-100">
-      {/* Subtle top bar */}
-      <header className="border-b border-slate-800/80 bg-[#060913]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-6">
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 transition-colors dark:bg-zinc-950 dark:text-zinc-100">
+      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-zinc-50/90 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-600/20 text-blue-400">
-              <Dna className="h-4 w-4" />
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950">
+              CO
             </div>
-            <span className="text-base font-semibold tracking-tight text-white">CareerOS</span>
-            <Badge tone="blue" className="hidden md:inline-flex">
-              Phase 1 Prototype
-            </Badge>
+            <span className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              CareerOS
+            </span>
           </div>
-
           <div className="flex items-center gap-2">
-            {dna.onboardingCompleted && (
-              <span className="hidden sm:inline-flex">
-                <Button variant="ghost" size="sm" onClick={() => onNavigate('dashboard')}>
-                  Open Workspace
-                </Button>
-              </span>
-            )}
-            <span className="hidden sm:inline-flex">
-              <Button variant="secondary" size="sm" onClick={handleDemoClick}>
-                Demo: Arjun Sharma
-              </Button>
-            </span>
-            <span className="inline-flex sm:hidden">
-              <Button variant="secondary" size="sm" onClick={handleDemoClick}>
-                Demo
-              </Button>
-            </span>
-            <Button variant="primary" size="sm" onClick={onStartOnboarding}>
-              Get Started
-              <ArrowRight className="h-3.5 w-3.5" />
+            <ThemeToggle />
+            <Button variant="secondary" size="sm" onClick={onExploreDemo}>
+              Open Workspace
             </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-800/70">
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-80 opacity-40"
-          style={{
-            background:
-              'radial-gradient(ellipse 65% 55% at 50% 0%, rgba(59,130,246,0.22), rgba(139,92,246,0.08), transparent)',
-          }}
-        />
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-24">
-          <div className="space-y-6 lg:col-span-7">
-            <Badge tone="violet">Built for Indian Engineering Students</Badge>
-            <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-              Your career isn&apos;t a checklist.{' '}
-              <span className="bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">
-                It&apos;s a system.
-              </span>
-            </h1>
-            <p className="max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              CareerOS connects your B.Tech academic baseline, skills, learning roadmap, projects,
-              and internship targets inside one living <strong className="text-white">Career DNA</strong>{' '}
-              architecture — eliminating fragmented spreadsheets and generic advice.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button size="lg" onClick={onStartOnboarding}>
-                Get Started — Build Career DNA
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button variant="secondary" size="lg" onClick={handleDemoClick}>
-                Explore Demo Persona (Arjun Sharma)
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                Local-first persistence (No login required)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Terminal className="h-3.5 w-3.5 text-blue-400" />
-                Dynamic readiness &amp; gap scoring
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Bot className="h-3.5 w-3.5 text-violet-400" />
-                Phase 1 Simulated Career Agent
-              </span>
-            </div>
+      <main className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
+        <div className="max-w-3xl space-y-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="blue">Career Operating System</Badge>
+            <Badge tone="slate">
+              <Database className="h-3 w-3" />
+              Local-First Career DNA
+            </Badge>
+            <Badge tone="emerald">
+              <ShieldCheck className="h-3 w-3" />
+              5 Validated AI Engines
+            </Badge>
           </div>
 
-          {/* System Preview Card */}
-          <div className="lg:col-span-5">
-            <Card className="border-slate-800 bg-[#0B1120] p-5 shadow-2xl shadow-black/50">
-              <div className="flex items-center justify-between border-b border-slate-800/90 pb-3">
-                <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-blue-400" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                    Career DNA Architecture
-                  </span>
-                </div>
-                <Badge tone="blue">Live State Graph</Badge>
-              </div>
+          <h1 className="text-4xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+            Your career isn&apos;t a checklist. It&apos;s a connected system.
+          </h1>
 
-              <div className="mt-4 space-y-3">
-                <div className="rounded-lg border border-slate-800 bg-[#0F1629] p-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-white">Sample Student: Arjun Sharma</span>
-                    <span className="font-mono text-blue-400">B.Tech CSE · Yr 2</span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    CGPA 7.4 · Goal: Secure a backend development internship · 2 hrs/day
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0F1629] p-3">
-                    <div className="text-slate-400">Current Stack</div>
-                    <div className="mt-1 font-medium text-slate-100">C, Python, HTML, CSS</div>
-                  </div>
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0F1629] p-3">
-                    <div className="text-slate-400">Detected Bottleneck</div>
-                    <div className="mt-1 font-medium text-amber-300">SQL &amp; REST APIs</div>
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-3 text-xs">
-                  <div className="font-medium text-blue-300">Closed-Loop System Flow</div>
-                  <p className="mt-1 leading-relaxed text-slate-300">
-                    Complete a <span className="text-white">Roadmap</span> milestone or log a{' '}
-                    <span className="text-white">Project</span> → Career DNA updates your{' '}
-                    <span className="text-white">Readiness Score</span>, recalculates{' '}
-                    <span className="text-white">Opportunity Matches</span>, and refines{' '}
-                    <span className="text-white">Next Actions</span> automatically.
-                  </p>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </div>
-      </section>
-
-      {/* Feature Pillars */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="mb-10 max-w-2xl space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Not a job board. Not a generic chatbot.
-          </h2>
-          <p className="text-sm leading-relaxed text-slate-400 sm:text-base">
-            Every screen in CareerOS operates on the same underlying student profile so your daily
-            learning connects directly to tangible internship outcomes.
+          <p className="text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
+            CareerOS unifies career discovery, adaptive roadmaps, skill-gap analysis, project
+            proof, opportunity tracking, professional identity, and an AI Career Agent through one
+            shared <strong className="font-medium text-zinc-900 dark:text-zinc-100">Career DNA</strong>{' '}
+            stored privately in your browser.
           </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Button size="lg" onClick={onStartOnboarding}>
+              {dna.isDemoPersona ? 'Build Your Personal Career DNA' : 'Edit Your Career DNA'}
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => {
+                if (dna.isDemoPersona) {
+                  loadDemoPersona();
+                }
+                onExploreDemo();
+              }}
+            >
+              {dna.isDemoPersona
+                ? 'Explore Demo Workspace (Arjun)'
+                : `Continue as ${dna.name} (${readiness.overallScore}/100)`}
+            </Button>
+          </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PILLARS.map((pillar) => {
-            const Icon = pillar.icon;
-            return (
-              <Card key={pillar.title} hover className="p-5">
-                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border border-blue-500/25 bg-blue-500/10 text-blue-400">
-                  <Icon className="h-4 w-4" />
-                </div>
-                <h3 className="text-sm font-semibold text-white">{pillar.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-400">{pillar.description}</p>
-              </Card>
-            );
-          })}
+        <div className="mt-14 grid gap-4 sm:grid-cols-3">
+          <Card className="p-5">
+            <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              01 · Private Local Persistence
+            </div>
+            <h2 className="mt-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+              Your personal details stay on your device
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Contact info, links, academic history, tracked applications, and chat notes persist in
+              localStorage with JSON backup/restore. Personal contact fields are stripped before any
+              AI call.
+            </p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              02 · Honest Intelligence
+            </div>
+            <h2 className="mt-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+              Schema-validated AI with deterministic fallback
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Every Gemini response is validated for math, catalog IDs, and honesty rules—and falls
+              back cleanly when offline so every module remains functional 100% of the time.
+            </p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              03 · Connected Propagation
+            </div>
+            <h2 className="mt-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+              One update updates the whole system
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Switch tracks, log a project, or adjust daily study hours—your readiness score, study
+              plan, resume snapshot, opportunity matches, and AI advice adapt immediately.
+            </p>
+          </Card>
         </div>
-      </section>
+
+        <section className="mt-14">
+          <div className="border-b border-zinc-200 pb-3 dark:border-zinc-800">
+            <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              Connected Workspace Modules
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Jump directly into any module—every screen reads and writes to the same Career DNA.
+            </p>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {MODULES.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => onNavigate(mod.id)}
+                  className="group rounded-xl border border-zinc-200/90 bg-white p-4 text-left transition-colors hover:border-zinc-400 dark:border-zinc-800/90 dark:bg-zinc-900/70 dark:hover:border-zinc-700"
+                >
+                  <div className="flex items-center justify-between">
+                    <Icon className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                    <ArrowRight className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-900 dark:group-hover:text-zinc-100" />
+                  </div>
+                  <div className="mt-3 text-sm font-medium text-zinc-950 dark:text-zinc-50">
+                    {mod.title}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    {mod.desc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { CareerDNA } from '../../types/career';
+import type { AgentActionSuggestion, CareerDNA } from '../../types/career';
 
 export interface CareerDnaV1 {
   schema_version: 'careerdna.v1';
@@ -130,6 +130,83 @@ export interface AdaptiveRoadmapResult {
   milestones: RoadmapMilestoneDraft[];
   tradeoffs: string[];
   first_week_plan: { session: number; hours: number; task: string; done_when: string }[];
+}
+
+export type OpportunitySourceStatus = 'verified_current' | 'provided_unverified' | 'illustrative_demo';
+
+export interface OpportunityInputRecord {
+  id: string;
+  title: string;
+  organization: string;
+  category: 'Internship' | 'Hackathon' | 'Scholarship' | 'Competition';
+  target_years: number[];
+  min_cgpa: number | null;
+  relevant_skills: string[];
+  relevant_tracks: string[];
+  mode: string | null;
+  location: string | null;
+  summary: string;
+  cycle_note: string | null;
+  is_demo_sample: boolean;
+  source_status: OpportunitySourceStatus;
+  verified_at: string | null;
+  hard_requirements: { field: string; operator: 'eq' | 'gte' | 'lte' | 'contains'; value: unknown }[];
+}
+
+export interface OpportunityMatchResultItem {
+  opportunity_id: string;
+  rank: number;
+  match_score: number;
+  eligibility_status: 'eligible' | 'not_eligible' | 'unknown';
+  source_status: OpportunitySourceStatus;
+  verified_at: string | null;
+  match_reasons: string[];
+  gaps: string[];
+  recommended_next_step: string;
+  score_breakdown: {
+    goal_relevance: number;
+    skill_relevance: number;
+    eligibility_information: number;
+    constraint_fit: number;
+  };
+}
+
+export interface OpportunityMatcherResult {
+  engine: 'opportunity_matcher.v1';
+  status: 'ok' | 'no_matches' | 'no_data';
+  results: OpportunityMatchResultItem[];
+  excluded_count: number;
+  data_caveat: string;
+}
+
+export type AgentIntent =
+  | 'discover_track'
+  | 'understand_gap'
+  | 'plan_learning'
+  | 'project_advice'
+  | 'opportunity_advice'
+  | 'profile_question'
+  | 'general_career_question'
+  | 'other';
+
+export type AgentSafetyFlag =
+  | 'unverified_external_claim'
+  | 'contradictory_profile_data'
+  | 'sensitive_data_request'
+  | 'high_stakes_advice'
+  | 'possible_prompt_injection'
+  | 'none';
+
+export interface CareerAgentResult {
+  engine: 'career_agent.v1';
+  intent: AgentIntent;
+  answer: string;
+  confidence: 'low' | 'medium' | 'high';
+  evidence_refs: string[];
+  uncertainties: string[];
+  clarifying_questions: string[];
+  suggested_actions: AgentActionSuggestion[];
+  safety_flags: AgentSafetyFlag[];
 }
 
 export interface CareerDNAEngineInput {

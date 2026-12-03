@@ -1,275 +1,274 @@
 import {
-  Activity,
   ArrowRight,
+  BookOpen,
+  Bot,
+  Briefcase,
+  CheckCircle2,
   Clock,
-  Compass,
   FolderGit2,
   Map,
-  Target,
-  Zap,
+  UserCheck,
 } from 'lucide-react';
 import { ReadinessGauge } from '../components/charts/ReadinessGauge';
-import { Badge, Button, Card } from '../components/ui/Card';
+import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import type { AppRoute } from '../types/career';
-import { estimateWeeksToComplete, getTargetTrack } from '../utils/careerCalculations';
+import { buildTodayStudyPlan, estimateWeeksToComplete } from '../utils/careerCalculations';
 
 interface OverviewPageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
 export function OverviewPage({ onNavigate }: OverviewPageProps) {
-  const { dna, readiness } = useCareerDNA();
-  const track = getTargetTrack(dna);
+  const { dna, targetTrack, readiness, opportunityMatches } = useCareerDNA();
 
   const completedMilestones = dna.milestones.filter((m) => m.status === 'completed').length;
-  const totalMilestones = dna.milestones.length;
-  const roadmapPct =
-    totalMilestones > 0 ? Math.round((completedMilestones / totalMilestones) * 100) : 0;
-
   const remainingHours = dna.milestones
     .filter((m) => m.status !== 'completed')
     .reduce((sum, m) => sum + m.estimatedHours, 0);
-  const etaWeeks = estimateWeeksToComplete(remainingHours, dna.dailyStudyHours);
+  const estWeeks = estimateWeeksToComplete(remainingHours, dna.dailyStudyHours);
+  const todayPlan = buildTodayStudyPlan(dna);
+  const trackedAppsCount = Object.keys(dna.applicationTracker ?? {}).length;
+  const hasPersonalContact = Boolean(
+    dna.personalDetails?.email || dna.personalDetails?.githubUrl || dna.personalDetails?.location
+  );
 
   return (
     <div className="space-y-6">
-      {/* Greeting & Academic Strip */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-              Welcome back, {dna.name || 'Engineer'}
-            </h1>
-            <Badge tone="blue">{readiness.label}</Badge>
+      <SectionHeader
+        title={`Welcome, ${dna.name}`}
+        subtitle={`${dna.academic.degree} ${dna.academic.branch} · ${dna.academic.year} · Targeting ${targetTrack.title}`}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => onNavigate('profile')}>
+              <UserCheck className="h-3.5 w-3.5" />
+              Personal Details
+            </Button>
+            <Button size="sm" onClick={() => onNavigate('agent')}>
+              <Bot className="h-3.5 w-3.5" />
+              Ask AI Agent
+            </Button>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
-            {dna.academic.degree} {dna.academic.branch} · {dna.academic.year} · CGPA{' '}
-            <span className="font-mono text-slate-200">{dna.academic.cgpa.toFixed(1)}</span> ·{' '}
-            <span className="font-mono text-slate-200">{dna.dailyStudyHours} hrs/day</span> study
-            budget
-          </p>
-        </div>
+        }
+      />
 
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onNavigate('roadmap')}>
-            <Map className="h-3.5 w-3.5 text-blue-400" />
-            Update Roadmap
-          </Button>
-          <Button size="sm" onClick={() => onNavigate('projects')}>
-            <FolderGit2 className="h-3.5 w-3.5" />
-            Log Project
-          </Button>
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="p-4">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">Roadmap Progress</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {completedMilestones}/{dna.milestones.length}
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">~{estWeeks} wks left</span>
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">Study Budget</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {dna.dailyStudyHours}h
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              {dna.dailyStudyHours * 5}h / 5-day wk
+            </span>
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">Projects Logged</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {dna.projects.length}
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              {dna.skills.length} skills
+            </span>
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">Tracked Applications</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {trackedAppsCount}
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              {opportunityMatches.length} listings
+            </span>
+          </div>
+        </Card>
       </div>
 
-      {/* Primary Top Grid: Readiness Score + Goal & Next Action */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-white">Career Readiness Index</h2>
-              <p className="text-xs text-slate-400">
-                Live composite derived from your Career DNA skills, roadmap, projects &amp; academics
-              </p>
-            </div>
-            <Badge tone="violet">{track.title}</Badge>
-          </div>
-
-          <ReadinessGauge readiness={readiness} />
-
-          {readiness.missingCoreSkills.length > 0 && (
-            <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3.5 text-xs">
-              <span className="text-slate-400">Top track gaps:</span>
-              {readiness.missingCoreSkills.map((gap) => (
-                <Badge key={gap} tone="amber">
-                  {gap}
-                </Badge>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <div className="flex flex-col gap-5 lg:col-span-5">
-          {/* Current Goal */}
-          <Card className="p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-                <Target className="h-3.5 w-3.5 text-blue-400" />
-                Current Career Goal
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Card className="p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                  Career Readiness Estimate
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Heuristic score from self-reported skills, roadmap, projects, and academics.
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('discover')}
-                className="text-xs font-medium text-blue-400 hover:text-blue-300"
-              >
-                Switch track
-              </button>
+              <Badge tone="blue">{readiness.label}</Badge>
             </div>
-            <p className="mt-2.5 text-base font-semibold text-white">
-              {dna.primaryGoal || 'Define your primary internship or career goal'}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {dna.interests.map((interest) => (
-                <Badge key={interest} tone="slate">
-                  {interest}
-                </Badge>
-              ))}
-            </div>
+            <ReadinessGauge readiness={readiness} />
           </Card>
 
-          {/* Recommended Next Action */}
-          <Card className="flex-1 border-blue-500/25 bg-gradient-to-br from-[#0F1629] to-[#0B1328] p-5">
-            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-blue-300">
-              <Zap className="h-3.5 w-3.5 text-blue-400" />
-              Recommended Next Action
-            </div>
-            <h3 className="mt-2 text-base font-semibold text-white">
-              {readiness.recommendedNextAction.title}
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-              {readiness.recommendedNextAction.description}
-            </p>
-            <div className="mt-4">
-              <Button
-                size="sm"
-                onClick={() => onNavigate(readiness.recommendedNextAction.targetRoute)}
-              >
-                {readiness.recommendedNextAction.ctaLabel}
+          <Card className="p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                  Today&apos;s Study Plan ({dna.dailyStudyHours}h)
+                </h2>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => onNavigate('learn')}>
+                Log Hours
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>
+            <div className="space-y-2.5">
+              {todayPlan.map((block, idx) => (
+                <button
+                  key={`${block.title}-${idx}`}
+                  type="button"
+                  onClick={() => onNavigate(block.route)}
+                  className="flex w-full items-start justify-between gap-3 rounded-lg border border-zinc-200 p-3.5 text-left transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-zinc-950 dark:text-zinc-100">
+                      {block.title}
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{block.focus}</p>
+                  </div>
+                  <Badge tone="slate" className="shrink-0 font-mono">
+                    {block.hours}h
+                  </Badge>
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-5 sm:p-6">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                Priority Gaps for {targetTrack.title}
+              </h2>
+              <Button variant="ghost" size="sm" onClick={() => onNavigate('learn')}>
+                Open Skill Analyzer
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+            {readiness.missingCoreSkills.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {readiness.missingCoreSkills.map((skill) => (
+                  <Badge key={skill} tone="amber">
+                    {skill}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="h-4 w-4" />
+                Core baseline skills are recorded. Focus on building intermediate proof projects.
+              </p>
+            )}
           </Card>
         </div>
-      </div>
 
-      {/* Middle Row: Roadmap Progress + Skill Overview + Recent Activity */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* Roadmap Progress */}
-        <Card className="p-5 lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Roadmap Progress</h2>
-            <span className="font-mono text-xs text-blue-400">
-              {completedMilestones}/{totalMilestones} done
-            </span>
-          </div>
-
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
-            <div
-              className="h-full rounded-full bg-blue-500 transition-all duration-300"
-              style={{ width: `${roadmapPct}%` }}
-            />
-          </div>
-
-          <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
-            <Clock className="h-3.5 w-3.5 text-slate-500" />
-            <span>
-              ~{remainingHours}h remaining · Est. <strong className="text-slate-200">{etaWeeks} weeks</strong> at{' '}
-              {dna.dailyStudyHours}h/day
-            </span>
-          </div>
-
-          <div className="mt-4 space-y-2">
-            {dna.milestones.slice(0, 4).map((m) => (
-              <div
-                key={m.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-[#080D1A] px-3 py-2 text-xs"
-              >
-                <span className="truncate text-slate-200">{m.title}</span>
-                <Badge
-                  tone={
-                    m.status === 'completed'
-                      ? 'emerald'
-                      : m.status === 'in_progress'
-                        ? 'blue'
-                        : 'slate'
-                  }
-                >
-                  {m.status === 'in_progress' ? 'Active' : m.status === 'completed' ? 'Done' : 'Next'}
-                </Badge>
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('roadmap')}
-            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300"
-          >
-            View full timeline <ArrowRight className="h-3 w-3" />
-          </button>
-        </Card>
-
-        {/* Skill Overview */}
-        <Card className="p-5 lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Skill Overview</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('learn')}
-              className="text-xs font-medium text-blue-400 hover:text-blue-300"
-            >
-              Update skills
-            </button>
-          </div>
-
-          {dna.skills.length === 0 ? (
-            <div className="mt-6 rounded-lg border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">
-              No skills added yet. Head to Learn &amp; Upskill to log your stack.
+        <div className="space-y-6">
+          <Card className="p-5">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Recommended Next Step
             </div>
-          ) : (
-            <div className="mt-4 space-y-3">
-              {dna.skills.slice(0, 6).map((skill) => (
-                <div key={skill.id} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-200">{skill.name}</span>
-                    <span className="font-mono text-slate-400">
-                      {skill.level} · {skill.proficiency}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-sky-400 transition-all duration-300"
-                      style={{ width: `${skill.proficiency}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        {/* Recent Activity */}
-        <Card className="p-5 lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <Activity className="h-4 w-4 text-violet-400" />
-              <h2 className="text-sm font-semibold text-white">Recent Activity</h2>
-            </div>
-            <Compass className="h-4 w-4 text-slate-600" />
-          </div>
-
-          {dna.activities.length === 0 ? (
-            <p className="mt-4 text-xs text-slate-400">
-              Changes across milestones, skills, and projects appear here automatically.
+            <h2 className="mt-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+              {readiness.recommendedNextAction.title}
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              {readiness.recommendedNextAction.description}
             </p>
-          ) : (
-            <ul className="mt-4 space-y-2.5">
-              {dna.activities.slice(0, 5).map((act) => (
-                <li
-                  key={act.id}
-                  className="rounded-lg border border-slate-800/70 bg-[#080D1A] px-3 py-2 text-xs"
-                >
-                  <div className="text-slate-200">{act.action}</div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="capitalize">{act.module}</span>
-                    <span>{act.timestamp}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <Button
+              size="sm"
+              className="mt-4 w-full"
+              onClick={() => onNavigate(readiness.recommendedNextAction.targetRoute)}
+            >
+              {readiness.recommendedNextAction.ctaLabel}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </Card>
+
+          {!hasPersonalContact && (
+            <Card className="p-5">
+              <div className="text-xs font-semibold text-zinc-950 dark:text-zinc-100">
+                Complete your local personal details
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                Add your email, GitHub, LinkedIn, and city locally to generate ready-to-use resumes
+                and track opportunities.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-3 w-full"
+                onClick={() => onNavigate('profile')}
+              >
+                Update Career Profile
+              </Button>
+            </Card>
           )}
-        </Card>
+
+          <Card className="p-5">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Quick Actions
+            </h2>
+            <div className="space-y-1.5">
+              {[
+                { label: 'Update Adaptive Roadmap', route: 'roadmap' as AppRoute, icon: Map },
+                { label: 'Start a Matched Project', route: 'projects' as AppRoute, icon: FolderGit2 },
+                { label: 'Track Opportunities', route: 'opportunities' as AppRoute, icon: Briefcase },
+                { label: 'Study Modules & Skills', route: 'learn' as AppRoute, icon: BookOpen },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.route}
+                    type="button"
+                    onClick={() => onNavigate(item.route)}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-3.5 w-3.5 text-zinc-400" />
+                      {item.label}
+                    </span>
+                    <ArrowRight className="h-3 w-3 text-zinc-400" />
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Recent Career DNA Updates
+            </h2>
+            {dna.activities.length > 0 ? (
+              <ul className="space-y-2.5">
+                {dna.activities.slice(0, 5).map((act) => (
+                  <li key={act.id} className="text-xs">
+                    <div className="text-zinc-800 dark:text-zinc-200">{act.action}</div>
+                    <div className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                      {act.timestamp}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Updates you make across CareerOS will appear here.
+              </p>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   );

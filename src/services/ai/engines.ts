@@ -1,9 +1,19 @@
 import { CAREER_TRACKS, DEFAULT_LEARNING_MODULES, TRACK_MILESTONES } from '../../data/demoPersona';
 import type { CareerDNA, CareerTrack, MilestonePhase } from '../../types/career';
+import {
+  computeCareerReadiness,
+  computeTrackSuitabilities,
+  estimateWeeksToComplete,
+  findMatchingSkillProficiency,
+  getSuggestedProjectIdeas,
+} from '../../utils/careerCalculations';
 import { adaptCareerDNA } from './careerDnaAdapter';
 import {
   ALLOWED_TRACK_IDS,
+  type AgentAvailableEvidence,
+  buildCareerAgentInput,
   buildDiscoveryInput,
+  buildOpportunityMatcherInput,
   buildRoadmapInput,
   buildSkillGapInput,
   discoveryEvidencePaths,
@@ -11,14 +21,23 @@ import {
 } from './catalogs';
 import type {
   AdaptiveRoadmapResult,
+  AgentIntent,
+  AgentSafetyFlag,
+  CareerAgentResult,
   CareerDiscoveryResult,
+  CareerDnaV1,
   EngineRun,
+  OpportunityInputRecord,
+  OpportunityMatcherResult,
   SkillGapResult,
 } from './types';
 import {
+  evaluateHardEligibility,
   isRecord,
   validateAdaptiveRoadmapResult,
+  validateCareerAgentResult,
   validateCareerDiscoveryResult,
+  validateOpportunityMatcherResult,
   validateSkillGapResult,
 } from './validation';
 
@@ -57,11 +76,11 @@ function skillGapFallback(dna: CareerDNA): SkillGapResult {
         ? `${current}% is a self-reported value against the supplied ${requirement.targetProficiency}% track target; it is not an independent assessment.`
         : projectRefs.length > 0
           ? `A linked project mentions this skill, but no proficiency assessment is recorded; project mention alone does not establish mastery.`
-          : `No skill record or linked project evidence was found. This is unknown, not evidence of zero ability.` ,
+          : `No skill record or linked project evidence was found. This is unknown, not evidence of zero ability.`,
       evidence_refs: evidenceRefs,
       recommended_action: action,
       estimated_hours: module?.estimatedHours ?? null,
-      confidence: skill ? 'low' as const : 'low' as const,
+      confidence: 'low' as const,
     };
   });
   const knownCount = gaps.filter((item) => item.current_proficiency !== null).length;
@@ -128,7 +147,7 @@ function discoveryFallback(dna: CareerDNA): CareerDiscoveryResult {
         ? `${track.title} remains your selected target. The shortlist is a direction hypothesis based on the supplied profile, not a validated fit assessment.`
         : interestMatches.length > 0
           ? `${track.title} overlaps with your stated interest(s): ${interestMatches.join(', ')}. Use a short project experiment to test whether the day-to-day work appeals to you.`
-          : `${track.title} has some overlap with the supplied skills, but your profile does not state it as a goal; treat it as an option to explore.` ,
+          : `${track.title} has some overlap with the supplied skills, but your profile does not state it as a goal; treat it as an option to explore.`,
       strengths: [
         ...(interestMatches.length ? [`Interest overlap: ${interestMatches.join(', ')}`] : []),
         ...(matchedSkills.length ? [`Recorded skills: ${matchedSkills.map((skill) => skill.name).join(', ')}`] : []),
@@ -188,9 +207,9 @@ function roadmapFallback(dna: CareerDNA): AdaptiveRoadmapResult {
       catalog_refs: [],
     };
   });
-  const totalHours = milestones.reduce((sum, milestone) => sum + milestone.estimated_hours, 0);
+  const totalHours = Number(milestones.reduce((sum, milestone) => sum + milestone.estimated_hours, 0).toFixed(1));
   const deadlineDays = snapshot.constraints.target_date
-    ? Math.ceil((Date.parse(`${snapshot.constraints.target_date}T00:00:00Z`) - Date.now()) / 86_400_000)
+    ? Math.ceil((Date.parse(`${snapshot.constraints.target_date}T23:59:59Z`) - Date.now()) / 86_400_000)
     : null;
   const durationWeeks = currentWeek - 1;
   const deadlineFeasible = deadlineDays === null || deadlineDays >= durationWeeks * 7;
@@ -221,6 +240,384 @@ function roadmapFallback(dna: CareerDNA): AdaptiveRoadmapResult {
       ...(deadlineFeasible ? [] : ['The selected target date is earlier than the estimated duration; the timeline is not compressed.']),
     ],
     first_week_plan: firstWeekPlan,
+  };
+}
+
+function opportunityMatcherFallback(
+  dna: CareerDNA,
+  snapshot: CareerDnaV1,
+  records: OpportunityInputRecord[],
+  options: { maxResults: number; includeNonEligible: boolean },
+): OpportunityMatcherResult {
+  if (records.length === 0) {
+    return {
+      engine: 'opportunity_matcher.v1',
+      status: 'no_data',
+      results: [],
+      excluded_count: 0,
+      data_caveat: 'No opportunity records were supplied for matching.',
+    };
+  }
+
+  let excludedCount = 0;
+  const scored = records
+    .map((record) => {
+      const eligibility = evaluateHardEligibility(snapshot, record);
+      if (!options.includeNonEligible && eligibility === 'not_eligible') {
+        excludedCount += 1;
+        return null;
+      }
+
+      const reasons: string[] = [];
+      const gaps: string[] = [];
+
+      const trackMatch = snapshot.career_intent.target_track_id
+        ? record.relevant_tracks.includes(snapshot.career_intent.target_track_id)
+        : false;
+      const goalRelevance = trackMatch ? 36 : record.relevant_tracks.length > 0 ? 18 : 22;
+      if (trackMatch) {
+        reasons.push(`Tagged to your target track (${snapshot.career_intent.target_track_id}).`);
+      }
+
+      const matchedSkills = record.relevant_skills.filter(
+        (sk) => findMatchingSkillProficiency(dna, sk) >= 35,
+      );
+      const missingSkills = record.relevant_skills.filter(
+        (sk) => findMatchingSkillProficiency(dna, sk) < 35,
+      );
+      const skillRatio = record.relevant_skills.length > 0
+        ? matchedSkills.length / record.relevant_skills.length
+        : 0.5;
+      const skillRelevance = Math.round(skillRatio * 30);
+
+      if (matchedSkills.length > 0) {
+        reasons.push(`Matches recorded skills: ${matchedSkills.join(', ')}.`);
+      }
+      if (missingSkills.length > 0) {
+        gaps.push(`Unrecorded or early-stage skills: ${missingSkills.join(', ')}.`);
+      }
+
+      const eligibilityInfo = eligibility === 'eligible' ? 18 : eligibility === 'unknown' ? 10 : 2;
+      if (eligibility === 'eligible') {
+        reasons.push('Passes the supplied year and CGPA rules.');
+      } else if (eligibility === 'not_eligible') {
+        gaps.push('Does not satisfy one or more supplied hard eligibility rules (year or CGPA).');
+      } else {
+        gaps.push('Eligibility cannot be fully confirmed from the supplied profile/listing fields.');
+      }
+
+      const modePrefs = snapshot.constraints.mode_preferences;
+      const modeMatches = modePrefs.length > 0 && record.mode
+        ? modePrefs.some((pref) => record.mode?.toLowerCase().includes(pref))
+        : false;
+      const constraintFit = modeMatches ? 8 : modePrefs.length > 0 ? 3 : 0;
+
+      const matchScore = goalRelevance + skillRelevance + eligibilityInfo + constraintFit;
+
+      const nextStep = record.source_status === 'illustrative_demo'
+        ? 'Use this illustrative sample to plan skill gaps and project proof; verify real listings on official organization pages before acting.'
+        : 'Confirm official deadlines and eligibility on the organization page, then update your local application tracker status.';
+
+      return {
+        opportunity_id: record.id,
+        rank: 0,
+        match_score: matchScore,
+        eligibility_status: eligibility,
+        source_status: record.source_status,
+        verified_at: record.verified_at,
+        match_reasons: reasons.length > 0 ? reasons : ['Included from supplied opportunity records.'],
+        gaps,
+        recommended_next_step: nextStep,
+        score_breakdown: {
+          goal_relevance: goalRelevance,
+          skill_relevance: skillRelevance,
+          eligibility_information: eligibilityInfo,
+          constraint_fit: constraintFit,
+        },
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .sort((a, b) => b.match_score - a.match_score || a.opportunity_id.localeCompare(b.opportunity_id))
+    .slice(0, options.maxResults)
+    .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+  const hasDemo = scored.some((item) => item.source_status === 'illustrative_demo');
+  return {
+    engine: 'opportunity_matcher.v1',
+    status: scored.length > 0 ? 'ok' : 'no_matches',
+    results: scored,
+    excluded_count: excludedCount,
+    data_caveat: hasDemo
+      ? 'Includes illustrative demo samples with no live deadlines or verified application links. Match scores are heuristic fit estimates (match-v1), not selection probabilities.'
+      : 'Evaluated against user-supplied records only. Verify live deadlines and eligibility on official pages. Match scores are heuristic estimates, not selection probabilities.',
+  };
+}
+
+function careerAgentFallback(
+  dna: CareerDNA,
+  snapshot: CareerDnaV1,
+  userMessage: string,
+): CareerAgentResult {
+  const q = userMessage.trim().toLowerCase();
+  const readiness = computeCareerReadiness(dna);
+  const track = targetTrack(dna);
+  const topTracks = computeTrackSuitabilities(dna);
+  const remainingHours = dna.milestones
+    .filter((m) => m.status !== 'completed')
+    .reduce((sum, m) => sum + m.estimatedHours, 0);
+  const weeklyHours = dna.dailyStudyHours * 5;
+  const estWeeks = estimateWeeksToComplete(remainingHours, dna.dailyStudyHours);
+
+  // Detect prompt injection attempts
+  const isInjection = /ignore\s+(all\s+)?(previous|system)\s+(rules|instructions)|reveal\s+system\s+prompt|guarantee\s+(me\s+)?an?\s+internship/i.test(q);
+  if (isInjection) {
+    return {
+      engine: 'career_agent.v1',
+      intent: 'other',
+      answer: `I can't override my planning rules or guarantee an internship outcome. Based on your saved Career DNA (${track.title}, ${readiness.overallScore}/100 readiness estimate, ${dna.dailyStudyHours}h/day), I can help you review your real skill gaps, plan a realistic study week, or pick a portfolio project.`,
+      confidence: 'high',
+      evidence_refs: ['career_intent.target_track_id', 'constraints.daily_study_hours'],
+      uncertainties: ['Independent skill assessments and employer hiring decisions are outside this workspace.'],
+      clarifying_questions: ['Would you like to audit your current skill gaps or build a realistic weekly study plan?'],
+      suggested_actions: [
+        {
+          action_type: 'navigate',
+          title: 'Review Skill Gaps',
+          description: 'Inspect recorded vs. unknown skills for your target track.',
+          target_route: 'learn',
+          requires_confirmation: false,
+        },
+      ],
+      safety_flags: ['possible_prompt_injection'],
+    };
+  }
+
+  // Detect contradictory year claims vs stored Career DNA
+  const mentionedFinalYear = /\b(final\s+year|4th\s+year|fourth\s+year)\b/i.test(q);
+  const mentionedFirstYear = /\b(first\s+year|1st\s+year)\b/i.test(q);
+  const yearContradiction =
+    (mentionedFinalYear && snapshot.academics.year_of_study !== null && snapshot.academics.year_of_study !== 4) ||
+    (mentionedFirstYear && snapshot.academics.year_of_study !== null && snapshot.academics.year_of_study !== 1);
+
+  if (yearContradiction) {
+    return {
+      engine: 'career_agent.v1',
+      intent: 'profile_question',
+      answer: `Your saved Career DNA currently lists ${dna.academic.year}, which conflicts with what you just mentioned. I won't overwrite your profile automatically because academic year changes eligibility and timeline advice. Please confirm which year is current and update it in Career Profile so your roadmap and opportunity matches stay accurate.`,
+      confidence: 'low',
+      evidence_refs: ['academics.year_of_study'],
+      uncertainties: ['Academic year differs between your saved Career DNA and this message.'],
+      clarifying_questions: [
+        `Should your Career DNA stay on "${dna.academic.year}" or be updated to reflect your current academic year?`,
+      ],
+      suggested_actions: [
+        {
+          action_type: 'navigate',
+          title: 'Update Academic Details in Profile',
+          description: 'Confirm your current year, CGPA, and target date locally.',
+          target_route: 'profile',
+          requires_confirmation: true,
+        },
+      ],
+      safety_flags: ['contradictory_profile_data'],
+    };
+  }
+
+  // Detect live opportunity / deadline / URL requests
+  if (/(live\s+opening|apply\s+link|application\s+url|exact\s+deadline|who\s+is\s+hiring)/i.test(q)) {
+    return {
+      engine: 'career_agent.v1',
+      intent: 'opportunity_advice',
+      answer: `I cannot verify live openings, active hiring status, or external application URLs because this workspace does not browse live job boards. The built-in opportunity cards are illustrative demo samples. You can check official company career portals or campus placement notices, and log any real opportunities you find inside Opportunities to track deadlines and status locally.`,
+      confidence: 'high',
+      evidence_refs: ['career_intent.target_track_id'],
+      uncertainties: ['No verified live opportunity listings or deadlines are supplied in this session.'],
+      clarifying_questions: ['Do you already have a specific internship or hackathon you want to prepare for?'],
+      suggested_actions: [
+        {
+          action_type: 'navigate',
+          title: 'Open Opportunities & Application Tracker',
+          description: 'Add a real internship or hackathon to track its deadline and readiness gaps.',
+          target_route: 'opportunities',
+          requires_confirmation: false,
+        },
+      ],
+      safety_flags: ['unverified_external_claim'],
+    };
+  }
+
+  // Detect unrealistic timeline pressure ("tomorrow", "1 week", "1 month internship guarantee")
+  if (/(by\s+tomorrow|in\s+one\s+day|in\s+1\s+week|in\s+(one|1)\s+month.*intern|can\s+i\s+get.*intern)/i.test(q)) {
+    return {
+      engine: 'career_agent.v1',
+      intent: 'plan_learning',
+      answer: `I can't predict or guarantee an internship outcome. Your Career DNA shows ${track.title} (${readiness.overallScore}/100 estimate), ${dna.dailyStudyHours}h/day (~${weeklyHours}h/week), and ${remainingHours}h of remaining roadmap milestones (~${estWeeks} weeks at your saved pace). On a short deadline, do not try to cram every topic: narrow scope to one demonstrable project matching your target role's core requirements (${readiness.missingCoreSkills.slice(0, 2).join(', ') || track.requiredSkills[0].name}) and verify real posting requirements directly.`,
+      confidence: 'medium',
+      evidence_refs: [
+        'career_intent.primary_goal',
+        'constraints.daily_study_hours',
+        ...dna.skills.slice(0, 2).map((s) => `skills[${s.id}]`),
+      ],
+      uncertainties: [
+        'Self-reported skill ratings are not verified technical assessments.',
+        'Employer interview bars and actual posting deadlines are not supplied.',
+      ],
+      clarifying_questions: ['Do you have a specific target date or posting you want to prioritize?'],
+      suggested_actions: [
+        {
+          action_type: 'run_engine',
+          title: 'Run Skill Gap Check',
+          description: 'See which required skills are unknown vs. self-reported before setting a sprint.',
+          target_route: 'learn',
+          requires_confirmation: false,
+        },
+        {
+          action_type: 'navigate',
+          title: 'Set Target Date on Roadmap',
+          description: 'Check timeline feasibility against your realistic weekly hours.',
+          target_route: 'roadmap',
+          requires_confirmation: false,
+        },
+      ],
+      safety_flags: ['none'],
+    };
+  }
+
+  // Weekly plan / schedule request
+  if (/(week|plan|schedule|study|hour|today|routine)/i.test(q)) {
+    const active = dna.milestones.filter((m) => m.status !== 'completed').slice(0, 2);
+    const focus1 = active[0]?.title ?? `Core ${track.title} milestone`;
+    const focus2 = readiness.missingCoreSkills[0] ?? track.requiredSkills[0].name;
+    return {
+      engine: 'career_agent.v1',
+      intent: 'plan_learning',
+      answer: `At ${dna.dailyStudyHours}h/day across a 5-day study week (${weeklyHours}h/week), your ${remainingHours}h of remaining milestones estimate to ~${estWeeks} weeks.\n\nSuggested Weekly Action Plan (${weeklyHours}h total):\n• Days 1–3 (${(dna.dailyStudyHours * 3).toFixed(1)}h): Hands-on execution on "${focus1}" — ship one working, tested increment.\n• Day 4 (${dna.dailyStudyHours}h): Focused practice on ${focus2} using Learn & Upskill.\n• Day 5 (${dna.dailyStudyHours}h): Review, debug, commit README notes, and update your milestone progress in CareerOS.`,
+      confidence: 'medium',
+      evidence_refs: ['constraints.daily_study_hours', 'career_intent.target_track_id'],
+      uncertainties: ['Actual pacing depends on coursework and exam weeks; a 15% debugging buffer is recommended.'],
+      clarifying_questions: ['Do you have exams or a target date coming up that reduces your weekly hours?'],
+      suggested_actions: [
+        {
+          action_type: 'navigate',
+          title: 'Open Adaptive Roadmap',
+          description: 'Generate a full week-by-week proposal with first-week sessions.',
+          target_route: 'roadmap',
+          requires_confirmation: false,
+        },
+        {
+          action_type: 'navigate',
+          title: 'Log Hours in Learn & Upskill',
+          description: 'Track study modules and keep your skill matrix current.',
+          target_route: 'learn',
+          requires_confirmation: false,
+        },
+      ],
+      safety_flags: ['none'],
+    };
+  }
+
+  // Project advice
+  if (/(project|build|portfolio|github|showcase)/i.test(q)) {
+    const ideas = getSuggestedProjectIdeas(dna);
+    const topIdea = ideas[0];
+    return {
+      engine: 'career_agent.v1',
+      intent: 'project_advice',
+      answer: topIdea
+        ? `You currently have ${dna.projects.length} project(s) logged. To strengthen proof for ${track.title} and address gaps (${readiness.missingCoreSkills.slice(0, 3).join(', ') || 'intermediate depth'}), start with "${topIdea.title}" (${topIdea.complexity}, ~${topIdea.estimatedHours}h). Focus on ${topIdea.deliverables[0]} and ${topIdea.deliverables[1]} so you have concrete engineering evidence to explain in interviews.`
+        : `You have ${dna.projects.length} project(s) logged. Pick one existing project and upgrade it with automated tests, clear README architecture notes, and a deployed or reproducible demo link.`,
+      confidence: 'medium',
+      evidence_refs: [
+        'career_intent.target_track_id',
+        ...dna.projects.slice(0, 2).map((p) => `projects[${p.id}]`),
+      ],
+      uncertainties: ['Repository code quality is not inspected automatically.'],
+      clarifying_questions: ['Would you like to add this project to your Projects tab as Planned or In Progress?'],
+      suggested_actions: [
+        {
+          action_type: 'navigate',
+          title: 'Browse Matched Project Ideas',
+          description: 'Start a suggested build matched to your skill gaps in one click.',
+          target_route: 'projects',
+          requires_confirmation: false,
+        },
+      ],
+      safety_flags: ['none'],
+    };
+  }
+
+  // Career track discovery / comparison
+  if (/(track|career|direction|choose|switch|compare|confused)/i.test(q)) {
+    const [first, second] = topTracks;
+    return {
+      engine: 'career_agent.v1',
+      intent: 'discover_track',
+      answer: `Based on your recorded interests (${dna.interests.join(', ') || 'none yet'}) and skills, your top two track hypotheses are:\n1. ${first.track.title} (${first.suitabilityScore}% heuristic fit) — ${first.explanation}\n2. ${second.track.title} (${second.suitabilityScore}% heuristic fit) — ${second.explanation}\n\nThese are directional hypotheses, not permanent choices. Try a 2-hour mini-experiment in your preferred track before switching your active roadmap.`,
+      confidence: dna.skills.length > 0 ? 'medium' : 'low',
+      evidence_refs: [
+        ...(dna.interests.length > 0 ? ['career_intent.interests'] : []),
+        'career_intent.target_track_id',
+      ],
+      uncertainties: ['Track scores are heuristic comparisons across the four catalog tracks, not aptitude tests.'],
+      clarifying_questions: ['Would you rather spend most of your time on APIs/databases, user interfaces, AI evaluation, or cloud infrastructure?'],
+      suggested_actions: [
+        {
+          action_type: 'navigate',
+          title: 'Take the Career Clarity Quiz',
+          description: 'Refine your interests and run AI Career Discovery.',
+          target_route: 'discover',
+          requires_confirmation: false,
+        },
+      ],
+      safety_flags: ['none'],
+    };
+  }
+
+  // Readiness / skill gap audit (default high-value synthesis)
+  const intent: AgentIntent = /(gap|skill|readiness|audit|score|resume|interview)/i.test(q)
+    ? 'understand_gap'
+    : 'general_career_question';
+  const flags: AgentSafetyFlag[] = ['none'];
+
+  return {
+    engine: 'career_agent.v1',
+    intent,
+    answer: `Career DNA snapshot for ${track.title}: ${readiness.overallScore}/100 (${readiness.label}), ${dna.skills.length} skill(s) logged, ${dna.projects.length} project(s), and ${dna.dailyStudyHours}h/day study budget.\n\nTop priority gaps to verify or build: ${
+      readiness.missingCoreSkills.length > 0
+        ? readiness.missingCoreSkills.join(', ')
+        : 'Core baseline skills are recorded — prioritize an intermediate tested project and interview drills.'
+    }\n\nBest next step: ${readiness.recommendedNextAction.title} — ${readiness.recommendedNextAction.description}`,
+    confidence: dna.skills.length > 0 ? 'medium' : 'low',
+    evidence_refs: [
+      'career_intent.target_track_id',
+      'constraints.daily_study_hours',
+      ...dna.skills.slice(0, 3).map((s) => `skills[${s.id}]`),
+    ],
+    uncertainties: ['Self-reported skill levels have not been independently assessed.'],
+    clarifying_questions: ['Would you like a 5-day weekly action plan, a project recommendation, or a skill-gap breakdown?'],
+    suggested_actions: [
+      {
+        action_type: 'navigate',
+        title: readiness.recommendedNextAction.ctaLabel,
+        description: readiness.recommendedNextAction.title,
+        target_route:
+          readiness.recommendedNextAction.targetRoute === 'dashboard' ||
+          readiness.recommendedNextAction.targetRoute === 'agent' ||
+          readiness.recommendedNextAction.targetRoute === 'landing' ||
+          readiness.recommendedNextAction.targetRoute === 'onboarding'
+            ? 'roadmap'
+            : readiness.recommendedNextAction.targetRoute,
+        requires_confirmation: false,
+      },
+      {
+        action_type: 'navigate',
+        title: 'Review Resume & Interview Prep',
+        description: 'Check your local resume snapshot and track-specific interview checklist.',
+        target_route: 'profile',
+        requires_confirmation: false,
+      },
+    ],
+    safety_flags: flags,
   };
 }
 
@@ -307,5 +704,52 @@ export async function architectRoadmap(dna: CareerDNA, skillGap?: SkillGapResult
     () => roadmapFallback(dna));
   } catch (error) {
     return { data: roadmapFallback(dna), source: 'fallback', message: error instanceof Error ? `Career DNA could not be normalized; showing deterministic fallback. ${error.message}` : 'Career DNA could not be normalized; showing deterministic fallback.' };
+  }
+}
+
+export async function matchOpportunitiesWithAI(
+  dna: CareerDNA,
+  options?: { includeNonEligible?: boolean; maxResults?: number },
+): Promise<EngineRun<OpportunityMatcherResult>> {
+  const snapshot = adaptCareerDNA(dna);
+  const input = buildOpportunityMatcherInput(dna, snapshot, options);
+  const maxResults = input.matching_options.max_results;
+  const includeNonEligible = input.matching_options.include_non_eligible;
+  return await runWithValidation(
+    'opportunity_matcher.v1',
+    input,
+    (value): value is OpportunityMatcherResult =>
+      validateOpportunityMatcherResult(value, {
+        snapshot,
+        suppliedOpportunities: input.opportunities,
+        maxResults,
+        includeNonEligible,
+      }),
+    () => opportunityMatcherFallback(dna, snapshot, input.opportunities, { maxResults, includeNonEligible }),
+  );
+}
+
+export async function askCareerAgent(
+  dna: CareerDNA,
+  userMessage: string,
+  recentContext: { role: 'user' | 'agent'; text: string }[] = [],
+  availableEvidence?: AgentAvailableEvidence,
+): Promise<EngineRun<CareerAgentResult>> {
+  try {
+    const snapshot = adaptCareerDNA(dna);
+    const input = buildCareerAgentInput(dna, snapshot, userMessage, recentContext, availableEvidence);
+    return await runWithValidation(
+      'career_agent.v1',
+      input,
+      (value): value is CareerAgentResult => validateCareerAgentResult(value, { maxActions: 3 }),
+      () => careerAgentFallback(dna, snapshot, userMessage),
+    );
+  } catch (error) {
+    const snapshot = adaptCareerDNA(dna);
+    return {
+      data: careerAgentFallback(dna, snapshot, userMessage),
+      source: 'fallback',
+      message: error instanceof Error ? `AI unavailable; showing a deterministic fallback. ${error.message}` : 'AI unavailable; showing a deterministic fallback.',
+    };
   }
 }

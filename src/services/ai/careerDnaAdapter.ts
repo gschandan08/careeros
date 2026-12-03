@@ -8,6 +8,14 @@ function textOrNull(value: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
+function isoDateOrNull(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) && Number.isFinite(Date.parse(`${trimmed}T00:00:00Z`))
+    ? trimmed
+    : null;
+}
+
 function parseStudyYear(value: string): number | null {
   const normalized = value.trim().toLowerCase();
   if (/^[1-8]$/.test(normalized)) return Number(normalized);
@@ -26,9 +34,16 @@ function toDateTime(value: string | null | undefined): string | null {
 
 export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
   const missing = new Set<string>();
+  const location = textOrNull(dna.personalDetails?.location);
+  const targetDate = isoDateOrNull(dna.personalDetails?.targetDate);
+  const modePref = dna.personalDetails?.modePreference;
+  const modePreferences: CareerDnaV1['constraints']['mode_preferences'] = modePref ? [modePref] : [];
+
   if (!textOrNull(dna.academic.degree)) missing.add('academics.degree');
   if (!textOrNull(dna.academic.branch)) missing.add('academics.branch');
   if (!textOrNull(dna.academic.institution)) missing.add('academics.institution');
+  if (!location) missing.add('academics.location');
+
   const year = parseStudyYear(dna.academic.year);
   if (year === null) missing.add('academics.year_of_study');
   if (!Number.isFinite(dna.academic.cgpa) || dna.academic.cgpa < 0 || dna.academic.cgpa > 10) {
@@ -42,11 +57,11 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
   }
   if (!textOrNull(dna.primaryGoal)) missing.add('career_intent.primary_goal');
   if (dna.interests.length === 0) missing.add('career_intent.interests');
-  missing.add('academics.location');
+
   missing.add('constraints.weekly_hours_override');
-  missing.add('constraints.target_date');
-  missing.add('constraints.mode_preferences');
-  missing.add('constraints.location_preferences');
+  if (!targetDate) missing.add('constraints.target_date');
+  if (modePreferences.length === 0) missing.add('constraints.mode_preferences');
+  if (!location) missing.add('constraints.location_preferences');
   missing.add('skills.assessment_provenance');
 
   const projectRefsFor = (skillName: string) =>
@@ -56,6 +71,7 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
       )
       .map((project) => project.id);
 
+  // Data minimization: display_name, email, phone, and social URLs are intentionally omitted.
   const snapshot: CareerDnaV1 = {
     schema_version: 'careerdna.v1',
     profile: {
@@ -71,7 +87,7 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
           ? dna.academic.cgpa
           : null,
       institution: textOrNull(dna.academic.institution),
-      location: null,
+      location,
     },
     career_intent: {
       primary_goal: textOrNull(dna.primaryGoal),
@@ -86,9 +102,9 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
           ? dna.dailyStudyHours
           : null,
       weekly_hours_override: null,
-      target_date: null,
-      mode_preferences: [],
-      location_preferences: [],
+      target_date: targetDate,
+      mode_preferences: modePreferences,
+      location_preferences: location ? [location] : [],
     },
     skills: dna.skills.map((skill) => ({
       id: skill.id,

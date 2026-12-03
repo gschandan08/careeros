@@ -4,19 +4,20 @@ import {
   Bot,
   Briefcase,
   Compass,
-  Dna,
+  Database,
   FolderGit2,
   LayoutDashboard,
   Map,
   Menu,
   RotateCcw,
-  Sparkles,
+  SlidersHorizontal,
   UserCheck,
   X,
 } from 'lucide-react';
 import { useCareerDNA } from '../../hooks/useCareerDNA';
 import type { AppRoute } from '../../types/career';
 import { Badge, Button } from '../ui/Card';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 interface AppShellProps {
   currentRoute: AppRoute;
@@ -28,7 +29,7 @@ const NAV_ITEMS: { id: AppRoute; label: string; icon: React.ComponentType<{ clas
   { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
   { id: 'discover', label: 'Discover', icon: Compass },
   { id: 'roadmap', label: 'Roadmap', icon: Map },
-  { id: 'learn', label: 'Learn & Upskill', icon: BookOpen },
+  { id: 'learn', label: 'Learn & Skills', icon: BookOpen },
   { id: 'projects', label: 'Projects', icon: FolderGit2 },
   { id: 'opportunities', label: 'Opportunities', icon: Briefcase },
   { id: 'profile', label: 'Career Profile', icon: UserCheck },
@@ -36,7 +37,7 @@ const NAV_ITEMS: { id: AppRoute; label: string; icon: React.ComponentType<{ clas
 ];
 
 export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) {
-  const { dna, readiness, loadDemoPersona } = useCareerDNA();
+  const { dna, readiness, targetTrack, loadDemoPersona } = useCareerDNA();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleSelect = (route: AppRoute) => {
@@ -45,44 +46,54 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#080D1A] px-3 py-4">
-      <div className="space-y-6">
+    <div className="flex h-full flex-col justify-between bg-white px-3 py-4 dark:bg-zinc-950">
+      <div className="space-y-5">
         <button
           type="button"
           onClick={() => handleSelect('landing')}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-800/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-900"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-400">
-            <Dna className="h-4 w-4" />
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-xs font-semibold tracking-tight text-white dark:bg-zinc-100 dark:text-zinc-950">
+            CO
           </div>
           <div>
-            <div className="text-sm font-semibold tracking-tight text-white">CareerOS</div>
-            <div className="text-[11px] text-slate-400">System v1 · Prototype</div>
+            <div className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              CareerOS
+            </div>
+            <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Career Operating System
+            </div>
           </div>
         </button>
 
-        {/* Active Career DNA summary pill */}
-        <div className="rounded-xl border border-slate-800/90 bg-[#0F1629] p-3">
+        {/* Minimalist Career DNA card */}
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-medium text-white">
+            <span className="truncate text-xs font-medium text-zinc-950 dark:text-zinc-100">
               {dna.name || 'Student Profile'}
             </span>
-            <span className="font-mono text-xs font-semibold text-blue-400">
+            <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">
               {readiness.overallScore}%
             </span>
           </div>
-          <div className="mt-0.5 truncate text-[11px] text-slate-400">
-            {dna.academic.degree} {dna.academic.branch} · {dna.academic.year}
+          <div className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+            {targetTrack.title}
           </div>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-violet-500 transition-all duration-300"
-              style={{ width: `${readiness.overallScore}%` }}
+              className="h-full rounded-full bg-indigo-600 transition-all duration-300 dark:bg-indigo-400"
+              style={{ width: `${Math.max(4, readiness.overallScore)}%` }}
             />
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <Database className="h-3 w-3 shrink-0" />
+            <span className="truncate">
+              {dna.isDemoPersona ? 'Demo data · Local storage' : 'Saved locally on device'}
+            </span>
           </div>
         </div>
 
-        <nav className="space-y-1" aria-label="Primary navigation">
+        <nav className="space-y-0.5" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = currentRoute === item.id;
@@ -91,13 +102,17 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   active
-                    ? 'bg-blue-600/15 text-blue-300 border border-blue-500/25'
-                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 border border-transparent'
+                    ? 'bg-zinc-100 font-medium text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50'
+                    : 'text-zinc-600 hover:bg-zinc-100/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/70 dark:hover:text-zinc-100'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-blue-400' : 'text-slate-400'}`} />
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${
+                    active ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-400 dark:text-zinc-500'
+                  }`}
+                />
                 <span className="truncate">{item.label}</span>
               </button>
             );
@@ -105,14 +120,14 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
         </nav>
       </div>
 
-      <div className="space-y-2 border-t border-slate-800/80 pt-3">
+      <div className="space-y-1 border-t border-zinc-200 pt-3 dark:border-zinc-800">
         <button
           type="button"
           onClick={() => handleSelect('onboarding')}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800/60 hover:text-white"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
         >
-          <Sparkles className="h-3.5 w-3.5 text-violet-400" />
-          <span>Re-run Onboarding</span>
+          <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500" />
+          <span>Edit Setup / New Profile</span>
         </button>
         <button
           type="button"
@@ -120,7 +135,7 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
             loadDemoPersona();
             handleSelect('dashboard');
           }}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-800/60 hover:text-slate-200"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>Reset to Demo (Arjun)</span>
@@ -130,9 +145,9 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
   );
 
   return (
-    <div className="min-h-screen bg-[#060913] text-slate-100 lg:flex">
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 transition-colors dark:bg-zinc-950 dark:text-zinc-100 lg:flex">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64 lg:border-r lg:border-slate-800/80">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-60 lg:border-r lg:border-zinc-200 dark:lg:border-zinc-800">
         {sidebarContent}
       </aside>
 
@@ -140,15 +155,15 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[85vw] border-r border-slate-800 bg-[#080D1A]">
+          <div className="relative z-10 w-68 max-w-[85vw] border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="absolute right-3 top-3 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
             >
               <X className="h-4 w-4" />
             </button>
@@ -158,43 +173,43 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
       )}
 
       {/* Main content area */}
-      <div className="flex min-h-screen flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800/80 bg-[#060913]/90 px-4 py-3 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
+      <div className="flex min-h-screen flex-1 flex-col lg:pl-60">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="rounded-lg border border-slate-800 bg-[#0F1629] p-2 text-slate-300 hover:text-white lg:hidden"
+              className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
-              <span className="capitalize">
-                {NAV_ITEMS.find((n) => n.id === currentRoute)?.label ?? 'CareerOS'}
-              </span>
+            <div className="flex items-center gap-2 truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+              <span>{NAV_ITEMS.find((n) => n.id === currentRoute)?.label ?? 'CareerOS'}</span>
               {dna.isDemoPersona ? (
-                <Badge tone="violet">Demo Persona: Arjun Sharma</Badge>
+                <Badge tone="amber" className="hidden sm:inline-flex">
+                  Demo: Arjun Sharma
+                </Badge>
               ) : (
-                <Badge tone="blue">Custom Career DNA</Badge>
+                <Badge tone="emerald" className="hidden sm:inline-flex">
+                  Personal Career DNA
+                </Badge>
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-slate-400 sm:inline">
-              Saved locally in browser
-            </span>
+            <ThemeToggle />
             <span className="hidden sm:inline-flex">
               <Button variant="secondary" size="sm" onClick={() => handleSelect('agent')}>
-                <Bot className="h-3.5 w-3.5 text-blue-400" />
-                Ask Career Agent
+                <Bot className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                AI Agent
               </Button>
             </span>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { CareerDNAProvider } from './context/CareerDNAContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { AgentPage } from './pages/AgentPage';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { LandingPage } from './pages/LandingPage';
@@ -77,20 +78,22 @@ function CareerOSRouter() {
     <AppShell currentRoute={route} onNavigate={navigate}>
       {route === 'dashboard' && <OverviewPage onNavigate={navigate} />}
       {route === 'discover' && <DiscoverPage onNavigate={navigate} />}
-      {route === 'roadmap' && <RoadmapPage />}
+      {route === 'roadmap' && <RoadmapPage onNavigate={navigate} />}
       {route === 'learn' && <LearnPage />}
       {route === 'projects' && <ProjectsPage />}
       {route === 'opportunities' && <OpportunitiesPage />}
       {route === 'profile' && <ProfilePage onNavigate={navigate} />}
-      {route === 'agent' && <AgentPage />}
+      {route === 'agent' && <AgentPage onNavigate={navigate} />}
     </AppShell>
   );
 }
 
 export default function App() {
   return (
-    <CareerDNAProvider>
-      <CareerOSRouter />
-    </CareerDNAProvider>
+    <ThemeProvider>
+      <CareerDNAProvider>
+        <CareerOSRouter />
+      </CareerDNAProvider>
+    </ThemeProvider>
   );
 }

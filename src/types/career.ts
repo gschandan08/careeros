@@ -40,7 +40,20 @@ export interface ProjectItem {
   status: ProjectStatus;
   complexity: ProjectComplexity;
   evidenceSummary: string;
+  repoUrl?: string;
+  demoUrl?: string;
   updatedAt: string;
+}
+
+export interface ProjectIdeaTemplate {
+  id: string;
+  title: string;
+  trackId: string;
+  complexity: ProjectComplexity;
+  estimatedHours: number;
+  skills: string[];
+  description: string;
+  deliverables: string[];
 }
 
 export type MilestonePhase =
@@ -102,35 +115,34 @@ export interface AcademicBackground {
   institution: string;
 }
 
-export interface CareerDNA {
-  version: number;
-  isDemoPersona: boolean;
-  onboardingCompleted: boolean;
-  name: string;
-  academic: AcademicBackground;
-  interests: string[];
-  primaryGoal: string;
-  targetTrackId: string;
-  dailyStudyHours: number;
-  skills: SkillItem[];
-  projects: ProjectItem[];
-  milestones: RoadmapMilestone[];
-  learningModules: LearningModule[];
-  achievements: AchievementItem[];
-  activities: ActivityLogItem[];
-  savedOpportunityIds: string[];
-  updatedAt: string;
+export type WorkModePreference = 'remote' | 'hybrid' | 'onsite' | 'flexible';
+
+export interface PersonalDetails {
+  email?: string;
+  phone?: string;
+  location?: string;
+  headline?: string;
+  bio?: string;
+  githubUrl?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  modePreference?: WorkModePreference;
+  targetDate?: string; // YYYY-MM-DD
 }
 
-export interface CareerTrack {
-  id: string;
-  title: string;
-  tagline: string;
-  description: string;
-  demandNote: string;
-  requiredSkills: { name: string; targetProficiency: number; weight: number }[];
-  coreOutcomes: string[];
-  idealForInterests: string[];
+export type ApplicationStatus =
+  | 'Saved'
+  | 'Preparing'
+  | 'Applied'
+  | 'Interviewing'
+  | 'Offer'
+  | 'Archived';
+
+export interface ApplicationTrackEntry {
+  status: ApplicationStatus;
+  deadline?: string; // YYYY-MM-DD (only user-entered)
+  notes?: string;
+  updatedAt: string;
 }
 
 export type OpportunityCategory =
@@ -148,10 +160,77 @@ export interface OpportunityItem {
   minCgpa?: number;
   relevantSkills: string[];
   relevantTracks: string[];
-  cycleNote: string; // Clearly illustrative demo timeframe, never live fabricated deadline
+  cycleNote: string; // Clearly illustrative demo timeframe for samples, or user-entered note
   mode: string;
+  location?: string;
   summary: string;
-  isDemoSample: true;
+  isDemoSample: boolean;
+  userUrl?: string;
+  userDeadline?: string; // Only for user-supplied real opportunities
+}
+
+export interface AgentActionSuggestion {
+  action_type: 'navigate' | 'run_engine' | 'create_draft' | 'practice_task' | 'verify_external';
+  title: string;
+  description: string;
+  target_route: 'discover' | 'roadmap' | 'learn' | 'projects' | 'opportunities' | 'profile' | null;
+  requires_confirmation: boolean;
+}
+
+export interface AgentMessage {
+  id: string;
+  sender: 'user' | 'agent';
+  content: string;
+  timestamp: string;
+  source?: 'gemini' | 'fallback';
+  intent?: string;
+  confidence?: 'low' | 'medium' | 'high';
+  evidenceRefs?: string[];
+  uncertainties?: string[];
+  clarifyingQuestions?: string[];
+  suggestedActions?: AgentActionSuggestion[];
+  safetyFlags?: string[];
+  referencedSnapshot?: {
+    readinessScore: number;
+    goal: string;
+  };
+}
+
+export interface CareerDNA {
+  version: number;
+  isDemoPersona: boolean;
+  onboardingCompleted: boolean;
+  name: string;
+  academic: AcademicBackground;
+  personalDetails?: PersonalDetails;
+  interests: string[];
+  primaryGoal: string;
+  targetTrackId: string;
+  dailyStudyHours: number;
+  skills: SkillItem[];
+  projects: ProjectItem[];
+  milestones: RoadmapMilestone[];
+  learningModules: LearningModule[];
+  achievements: AchievementItem[];
+  activities: ActivityLogItem[];
+  savedOpportunityIds: string[];
+  customOpportunities?: OpportunityItem[];
+  applicationTracker?: Record<string, ApplicationTrackEntry>;
+  agentMessages?: AgentMessage[];
+  quizAnswers?: Record<string, string>;
+  interviewCheckedIds?: string[];
+  updatedAt: string;
+}
+
+export interface CareerTrack {
+  id: string;
+  title: string;
+  tagline: string;
+  description: string;
+  demandNote: string;
+  requiredSkills: { name: string; targetProficiency: number; weight: number }[];
+  coreOutcomes: string[];
+  idealForInterests: string[];
 }
 
 export interface ReadinessBreakdown {
@@ -186,13 +265,17 @@ export interface OpportunityMatch {
   gaps: string[];
 }
 
-export interface AgentMessage {
+export interface DailyStudyBlock {
+  title: string;
+  focus: string;
+  hours: number;
+  route: AppRoute;
+}
+
+export interface InterviewPrepQuestion {
   id: string;
-  sender: 'user' | 'agent';
-  content: string;
-  timestamp: string;
-  referencedSnapshot?: {
-    readinessScore: number;
-    goal: string;
-  };
+  trackId: string;
+  category: 'Technical' | 'System & Project' | 'Behavioral';
+  question: string;
+  tip: string;
 }

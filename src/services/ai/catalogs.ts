@@ -1,12 +1,22 @@
 import { CAREER_TRACKS, DEFAULT_LEARNING_MODULES } from '../../data/demoPersona';
-import type { CareerDNA, CareerTrack } from '../../types/career';
-import { adaptCareerDNA } from './careerDnaAdapter';
-import type { CareerDnaV1 } from './types';
+import type { CareerDNA, CareerTrack, OpportunityItem } from '../../types/career';
+import { getAllOpportunities } from '../../utils/careerCalculations';
+import { adaptCareerDNA, parseYearOfStudy } from './careerDnaAdapter';
+import type {
+  AdaptiveRoadmapResult,
+  CareerDiscoveryResult,
+  CareerDnaV1,
+  OpportunityInputRecord,
+  OpportunityMatcherResult,
+  SkillGapResult,
+} from './types';
 
 export const ENGINE_IDS = {
   discovery: 'career_discovery.v1',
   skillGap: 'skill_gap.v1',
   roadmap: 'roadmap_architect.v1',
+  opportunityMatcher: 'opportunity_matcher.v1',
+  careerAgent: 'career_agent.v1',
 } as const;
 
 export const ALLOWED_TRACK_IDS = CAREER_TRACKS.map((track) => track.id);
@@ -118,6 +128,119 @@ export function buildRoadmapInput(
       max_milestones: 8,
       weekly_hours_assumption: weeklyCapacity,
       existing_milestone_policy: 'preserve_completed_and_active',
+    },
+  };
+}
+
+export function toOpportunityInputRecord(opp: OpportunityItem): OpportunityInputRecord {
+  const targetYears = opp.targetYears
+    .map((yearLabel) => parseYearOfStudy(yearLabel))
+    .filter((n): n is number => n !== null);
+  const hardRequirements: OpportunityInputRecord['hard_requirements'] = [];
+  if (targetYears.length > 0) {
+    hardRequirements.push({
+      field: 'academics.year_of_study',
+      operator: 'contains',
+      value: targetYears,
+    });
+  }
+  if (opp.minCgpa !== undefined) {
+    hardRequirements.push({
+      field: 'academics.cgpa',
+      operator: 'gte',
+      value: opp.minCgpa,
+    });
+  }
+
+  return {
+    id: opp.id,
+    title: opp.title,
+    organization: opp.organization,
+    category: opp.category,
+    target_years: targetYears,
+    min_cgpa: opp.minCgpa ?? null,
+    relevant_skills: [...opp.relevantSkills],
+    relevant_tracks: [...opp.relevantTracks],
+    mode: opp.mode || null,
+    location: opp.location ?? null,
+    summary: opp.summary,
+    cycle_note: opp.cycleNote || null,
+    is_demo_sample: opp.isDemoSample,
+    source_status: opp.isDemoSample ? 'illustrative_demo' : 'provided_unverified',
+    verified_at: null,
+    hard_requirements: hardRequirements,
+  };
+}
+
+export function buildOpportunityMatcherInput(
+  dna: CareerDNA,
+  snapshot = adaptCareerDNA(dna),
+  options?: { includeNonEligible?: boolean; maxResults?: number },
+) {
+  const records = getAllOpportunities(dna).map(toOpportunityInputRecord);
+  return {
+    engine: ENGINE_IDS.opportunityMatcher,
+    career_dna: snapshot,
+    opportunities: records,
+    matching_options: {
+      max_results: Math.max(1, Math.min(10, options?.maxResults ?? Math.min(10, Math.max(1, records.length)))),
+      include_non_eligible: options?.includeNonEligible ?? true,
+      score_version: 'match-v1' as const,
+    },
+  };
+}
+
+export interface AgentAvailableEvidence {
+  discovery_result?: CareerDiscoveryResult | null;
+  gap_result?: SkillGapResult | null;
+  roadmap_result?: AdaptiveRoadmapResult | null;
+  opportunity_result?: OpportunityMatcherResult | null;
+}
+
+export function buildCareerAgentInput(
+  dna: CareerDNA,
+  snapshot: CareerDnaV1,
+  userMessage: string,
+  recentContext: { role: 'user' | 'agent'; text: string }[],
+  availableEvidence?: AgentAvailableEvidence,
+) {
+  const track = CAREER_TRACKS.find((item) => item.id === dna.targetTrackId) ?? CAREER_TRACKS[0];
+  return {
+    engine: ENGINE_IDS.careerAgent,
+    career_dna: snapshot,
+    user_message: userMessage.trim().slice(0, 2000),
+    recent_context: recentContext.slice(-8).map((turn) => ({
+      role: turn.role,
+      text: turn.text.slice(0, 1000),
+    })),
+    available_evidence: {
+      discovery_result: availableEvidence?.discovery_result ?? null,
+      gap_result: availableEvidence?.gap_result ?? null,
+      roadmap_result: availableEvidence?.roadmap_result ?? null,
+      opportunity_result: availableEvidence?.opportunity_result ?? null,
+      trusted_knowledge: [
+        {
+          id: `track:${track.id}`,
+          text: `${track.title} required skills: ${track.requiredSkills.map((s) => `${s.name} (${s.targetProficiency}%)`).join(', ')}. Core outcomes: ${track.coreOutcomes.join('; ')}.`,
+          source_type: 'app_catalog' as const,
+          as_of: snapshot.as_of,
+        },
+        ...(dna.customOpportunities && dna.customOpportunities.length > 0
+          ? [
+              {
+                id: 'user:tracked_opportunities',
+                text: `User has ${dna.customOpportunities.length} personally tracked opportunity record(s): ${dna.customOpportunities.map((o) => `${o.title} (${o.organization}${o.userDeadline ? `, user deadline ${o.userDeadline}` : ''})`).join('; ')}.`,
+                source_type: 'user_supplied' as const,
+                as_of: snapshot.as_of,
+              },
+            ]
+          : []),
+      ],
+    },
+    agent_options: {
+      max_actions: 3,
+      answer_style: 'concise' as const,
+      allow_profile_mutation: false as const,
     },
   };
 }

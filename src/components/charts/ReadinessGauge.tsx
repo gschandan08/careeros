@@ -10,10 +10,10 @@ export function ReadinessGauge({ readiness }: ReadinessGaugeProps) {
   const offset = circumference - (readiness.overallScore / 100) * circumference;
 
   const dimensions = [
-    { label: 'Skills & Stack', value: readiness.skillsScore, color: 'bg-blue-500' },
-    { label: 'Roadmap Progress', value: readiness.roadmapScore, color: 'bg-violet-500' },
-    { label: 'Project Proof', value: readiness.projectsScore, color: 'bg-emerald-500' },
-    { label: 'Academic Baseline', value: readiness.academicScore, color: 'bg-sky-400' },
+    { label: 'Skills & Stack', value: readiness.skillsScore, color: 'bg-indigo-600 dark:bg-indigo-400' },
+    { label: 'Roadmap Progress', value: readiness.roadmapScore, color: 'bg-zinc-900 dark:bg-zinc-200' },
+    { label: 'Project Proof', value: readiness.projectsScore, color: 'bg-emerald-600 dark:bg-emerald-400' },
+    { label: 'Academic Baseline', value: readiness.academicScore, color: 'bg-sky-600 dark:bg-sky-400' },
   ];
 
   return (
@@ -25,33 +25,26 @@ export function ReadinessGauge({ readiness }: ReadinessGaugeProps) {
             cy="64"
             r={radius}
             fill="none"
-            stroke="rgba(148,163,184,0.14)"
-            strokeWidth="10"
+            className="stroke-zinc-200 dark:stroke-zinc-800"
+            strokeWidth="9"
           />
           <circle
             cx="64"
             cy="64"
             r={radius}
             fill="none"
-            stroke="url(#readinessGradient)"
-            strokeWidth="10"
+            className="stroke-indigo-600 transition-all duration-500 ease-out dark:stroke-indigo-400"
+            strokeWidth="9"
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
-            className="transition-all duration-500 ease-out"
           />
-          <defs>
-            <linearGradient id="readinessGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#3B82F6" />
-              <stop offset="100%" stopColor="#8B5CF6" />
-            </linearGradient>
-          </defs>
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-mono text-3xl font-semibold tracking-tight text-white">
+          <span className="font-mono text-3xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             {readiness.overallScore}
           </span>
-          <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             / 100 DNA
           </span>
         </div>
@@ -61,10 +54,10 @@ export function ReadinessGauge({ readiness }: ReadinessGaugeProps) {
         {dimensions.map((item) => (
           <div key={item.label} className="space-y-1">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-300">{item.label}</span>
-              <span className="font-mono text-slate-400">{item.value}%</span>
+              <span className="text-zinc-700 dark:text-zinc-300">{item.label}</span>
+              <span className="font-mono text-zinc-500 dark:text-zinc-400">{item.value}%</span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800/90">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${item.color}`}
                 style={{ width: `${item.value}%` }}

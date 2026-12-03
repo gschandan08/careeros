@@ -1,7 +1,12 @@
 import type {
   AdaptiveRoadmapResult,
-  CareerDnaV1,
+  AgentIntent,
+  AgentSafetyFlag,
+  CareerAgentResult,
   CareerDiscoveryResult,
+  CareerDnaV1,
+  OpportunityInputRecord,
+  OpportunityMatcherResult,
   SkillGapResult,
 } from './types';
 
@@ -220,5 +225,186 @@ export function validateAdaptiveRoadmapResult(
     const availableWeeks = Math.floor((Date.parse(`${options.targetDate}T23:59:59Z`) - Date.now()) / 604_800_000);
     if (availableWeeks < (value.estimated_duration_weeks as number) && (value.status !== 'date_infeasible' || value.date_feasibility !== 'not_feasible')) return false;
   }
+  return true;
+}
+
+export function evaluateHardEligibility(
+  snapshot: CareerDnaV1,
+  record: OpportunityInputRecord,
+): 'eligible' | 'not_eligible' | 'unknown' {
+  if (record.hard_requirements.length === 0) {
+    return 'unknown';
+  }
+  let sawUnknown = false;
+  for (const req of record.hard_requirements) {
+    if (req.field === 'academics.year_of_study' && req.operator === 'contains' && Array.isArray(req.value)) {
+      if (snapshot.academics.year_of_study === null) {
+        sawUnknown = true;
+      } else if (!req.value.includes(snapshot.academics.year_of_study)) {
+        return 'not_eligible';
+      }
+    } else if (req.field === 'academics.cgpa' && req.operator === 'gte' && typeof req.value === 'number') {
+      if (snapshot.academics.cgpa === null) {
+        sawUnknown = true;
+      } else if (snapshot.academics.cgpa < req.value) {
+        return 'not_eligible';
+      }
+    } else {
+      sawUnknown = true;
+    }
+  }
+  return sawUnknown ? 'unknown' : 'eligible';
+}
+
+const FORBIDDEN_DEMO_LIVE_RE = /\b(open now|apply by|currently hiring|live deadline)\b/i;
+
+export function validateOpportunityMatcherResult(
+  value: unknown,
+  options: {
+    snapshot: CareerDnaV1;
+    suppliedOpportunities: OpportunityInputRecord[];
+    maxResults: number;
+    includeNonEligible: boolean;
+  },
+): value is OpportunityMatcherResult {
+  if (!isRecord(value) || !hasExactKeys(value, ['engine', 'status', 'results', 'excluded_count', 'data_caveat'])) {
+    return false;
+  }
+  if (
+    value.engine !== 'opportunity_matcher.v1' ||
+    !isOneOf(value.status, ['ok', 'no_matches', 'no_data']) ||
+    !Array.isArray(value.results) ||
+    value.results.length > options.maxResults ||
+    !Number.isInteger(value.excluded_count) ||
+    !isBoundedNumber(value.excluded_count, 0, options.suppliedOpportunities.length) ||
+    !isString(value.data_caveat) ||
+    !value.data_caveat.trim()
+  ) {
+    return false;
+  }
+
+  const byId = new Map(options.suppliedOpportunities.map((item) => [item.id, item]));
+  const seenIds = new Set<string>();
+  const ranks = new Set<number>();
+
+  for (const item of value.results) {
+    if (!isRecord(item) || !hasExactKeys(item, [
+      'opportunity_id', 'rank', 'match_score', 'eligibility_status', 'source_status', 'verified_at',
+      'match_reasons', 'gaps', 'recommended_next_step', 'score_breakdown',
+    ])) return false;
+
+    const supplied = isString(item.opportunity_id) ? byId.get(item.opportunity_id) : undefined;
+    if (!supplied || seenIds.has(supplied.id)) return false;
+    seenIds.add(supplied.id);
+
+    if (
+      !Number.isInteger(item.rank) ||
+      !isBoundedNumber(item.rank, 1, options.maxResults) ||
+      ranks.has(item.rank) ||
+      !Number.isInteger(item.match_score) ||
+      !isBoundedNumber(item.match_score, 0, 100) ||
+      !isOneOf(item.eligibility_status, ['eligible', 'not_eligible', 'unknown']) ||
+      item.source_status !== supplied.source_status ||
+      item.verified_at !== supplied.verified_at ||
+      !isStringArray(item.match_reasons) ||
+      !isStringArray(item.gaps) ||
+      !isString(item.recommended_next_step) ||
+      !isRecord(item.score_breakdown) ||
+      !hasExactKeys(item.score_breakdown, [
+        'goal_relevance', 'skill_relevance', 'eligibility_information', 'constraint_fit',
+      ])
+    ) {
+      return false;
+    }
+
+    const sb = item.score_breakdown;
+    if (
+      !Number.isInteger(sb.goal_relevance) || !isBoundedNumber(sb.goal_relevance, 0, 40) ||
+      !Number.isInteger(sb.skill_relevance) || !isBoundedNumber(sb.skill_relevance, 0, 30) ||
+      !Number.isInteger(sb.eligibility_information) || !isBoundedNumber(sb.eligibility_information, 0, 20) ||
+      !Number.isInteger(sb.constraint_fit) || !isBoundedNumber(sb.constraint_fit, 0, 10)
+    ) {
+      return false;
+    }
+
+    const total = (sb.goal_relevance as number) + (sb.skill_relevance as number) + (sb.eligibility_information as number) + (sb.constraint_fit as number);
+    if (total !== item.match_score) return false;
+
+    const expectedEligibility = evaluateHardEligibility(options.snapshot, supplied);
+    if (expectedEligibility === 'not_eligible' && item.eligibility_status !== 'not_eligible') return false;
+    if (expectedEligibility === 'unknown' && item.eligibility_status === 'eligible') return false;
+    if (!options.includeNonEligible && item.eligibility_status === 'not_eligible') return false;
+
+    if (supplied.source_status === 'illustrative_demo') {
+      const textToCheck = [item.recommended_next_step, ...item.match_reasons, ...item.gaps].join(' ');
+      if (FORBIDDEN_DEMO_LIVE_RE.test(textToCheck)) return false;
+    }
+
+    ranks.add(item.rank);
+  }
+
+  if ([...ranks].sort((a, b) => a - b).some((rank, index) => rank !== index + 1)) {
+    return false;
+  }
+
+  return true;
+}
+
+const VALID_AGENT_INTENTS: readonly AgentIntent[] = [
+  'discover_track', 'understand_gap', 'plan_learning', 'project_advice',
+  'opportunity_advice', 'profile_question', 'general_career_question', 'other',
+];
+
+const VALID_SAFETY_FLAGS: readonly AgentSafetyFlag[] = [
+  'unverified_external_claim', 'contradictory_profile_data', 'sensitive_data_request',
+  'high_stakes_advice', 'possible_prompt_injection', 'none',
+];
+
+const VALID_ACTION_TYPES = ['navigate', 'run_engine', 'create_draft', 'practice_task', 'verify_external'] as const;
+const VALID_ACTION_ROUTES = ['discover', 'roadmap', 'learn', 'projects', 'opportunities', 'profile'] as const;
+
+export function validateCareerAgentResult(value: unknown, options?: { maxActions?: number }): value is CareerAgentResult {
+  const maxActions = options?.maxActions ?? 3;
+  if (!isRecord(value) || !hasExactKeys(value, [
+    'engine', 'intent', 'answer', 'confidence', 'evidence_refs',
+    'uncertainties', 'clarifying_questions', 'suggested_actions', 'safety_flags',
+  ])) {
+    return false;
+  }
+  if (
+    value.engine !== 'career_agent.v1' ||
+    !isOneOf(value.intent, VALID_AGENT_INTENTS) ||
+    !isString(value.answer) ||
+    value.answer.trim().length === 0 ||
+    value.answer.length > 1800 ||
+    !isOneOf(value.confidence, ['low', 'medium', 'high']) ||
+    !isStringArray(value.evidence_refs) ||
+    !isStringArray(value.uncertainties) ||
+    !isStringArray(value.clarifying_questions) ||
+    value.clarifying_questions.length > 2 ||
+    !Array.isArray(value.suggested_actions) ||
+    value.suggested_actions.length > maxActions ||
+    !Array.isArray(value.safety_flags) ||
+    value.safety_flags.length === 0 ||
+    !value.safety_flags.every((flag) => isOneOf(flag, VALID_SAFETY_FLAGS))
+  ) {
+    return false;
+  }
+
+  for (const action of value.suggested_actions) {
+    if (!isRecord(action) || !hasExactKeys(action, [
+      'action_type', 'title', 'description', 'target_route', 'requires_confirmation',
+    ])) return false;
+    if (
+      !isOneOf(action.action_type, VALID_ACTION_TYPES) ||
+      !isString(action.title) || !action.title.trim() ||
+      !isString(action.description) || !action.description.trim() ||
+      !(action.target_route === null || isOneOf(action.target_route, VALID_ACTION_ROUTES)) ||
+      typeof action.requires_confirmation !== 'boolean'
+    ) {
+      return false;
+    }
+  }
+
   return true;
 }
