@@ -77,8 +77,8 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               </h2>
             </div>
             <div className="flex items-center gap-2">
-              <Badge tone={aiRun.source === 'gemini' ? 'emerald' : 'slate'}>
-                {aiRun.source === 'gemini' ? 'Gemini Verified' : 'Deterministic Fallback'}
+              <Badge tone={aiRun.source === 'ai' ? 'emerald' : 'slate'}>
+                {aiRun.source === 'ai' ? 'AI Verified' : 'Deterministic Fallback'}
               </Badge>
               <Badge tone="blue" className="font-mono">
                 Profile {aiRun.data.profile_completeness}%

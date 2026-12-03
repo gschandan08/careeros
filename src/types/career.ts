@@ -182,7 +182,7 @@ export interface AgentMessage {
   sender: 'user' | 'agent';
   content: string;
   timestamp: string;
-  source?: 'gemini' | 'fallback';
+  source?: 'ai' | 'fallback';
   intent?: string;
   confidence?: 'low' | 'medium' | 'high';
   evidenceRefs?: string[];

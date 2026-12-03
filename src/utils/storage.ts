@@ -391,7 +391,11 @@ function sanitizeAgentMessages(raw: unknown): AgentMessage[] {
         sender: item.sender as 'user' | 'agent',
         content: (item.content as string).slice(0, 2200),
         timestamp: typeof item.timestamp === 'string' ? item.timestamp : 'Saved',
-        source: item.source === 'gemini' || item.source === 'fallback' ? item.source : undefined,
+        source: item.source === 'ai' || item.source === 'gemini'
+          ? 'ai'
+          : item.source === 'fallback'
+            ? 'fallback'
+            : undefined,
         intent: typeof item.intent === 'string' ? item.intent : undefined,
         confidence:
           item.confidence === 'low' || item.confidence === 'medium' || item.confidence === 'high'

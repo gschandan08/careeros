@@ -18,7 +18,7 @@ CareerOS is an AI-powered, local-first career operating system built for Indian 
 - Instant **Light / Dark theme toggle** available on both the Landing Page and the workspace top bar, persisted in `careeros_theme_v1` with an inline anti-flash script in `index.html`.
 
 ### 3. Five Schema-Validated AI Intelligence Engines
-All five engines run through the Cloud Run-ready server proxy (`/api/careeros/engine`, using `@google/genai`) with strict client-side schema & semantic validation, 1-shot repair, and grounded deterministic fallbacks when offline or unconfigured:
+All five engines run through the Cloud Run-ready server proxy (`/api/careeros/engine`) using an OpenAI-compatible Chat Completions API. The default is `gpt-6-luna`, and the API URL and model are configurable. Strict client-side schema & semantic validation, one repair attempt, bounded completion-token budgets, and grounded deterministic fallbacks remain in place when offline or unconfigured:
 
 | Engine ID | Module | Grounding & Honesty Rules |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ All five engines run through the Cloud Run-ready server proxy (`/api/careeros/en
 ## Technology Stack
 
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react`
-- **Backend Proxy:** Node.js HTTP server (`server/index.mjs`) with `@google/genai` (Cloud Run-ready via `Dockerfile`)
+- **Backend Proxy:** Node.js HTTP server (`server/index.mjs`) with provider adapter (`server/provider.mjs`) and OpenAI-compatible JSON Schema output (Cloud Run-ready via `Dockerfile`)
 - **Testing & Linting:** Vitest (`npm test`), Oxlint (`npm run lint`)
 
 ---
@@ -59,7 +59,11 @@ All five engines run through the Cloud Run-ready server proxy (`/api/careeros/en
 # Install dependencies
 npm install
 
-# Run unit tests (17 tests covering all 5 engines, PII stripping, sanitization & math)
+# Copy provider configuration template and set your server-only key
+cp .env.example .env
+# Edit .env and set OPENAI_API_KEY (never use a VITE_ prefix)
+
+# Run unit tests (22 tests across the 5 engines, provider adapter, privacy, and fallbacks)
 npm test
 
 # Lint and production build
@@ -68,10 +72,10 @@ npm run build
 
 # Development mode (Vite frontend + API proxy)
 npm run dev          # Frontend on http://localhost:5173
-npm run dev:server   # Backend proxy on http://localhost:8080
+npm run server       # Backend proxy on http://localhost:8787
 
 # Production server (serves built dist/ + /api/careeros/engine + /health)
-GEMINI_API_KEY=your_key_here PORT=8080 npm start
+OPENAI_API_KEY=your_key_here PORT=8080 npm start
 ```
 
-> **Security:** Never put `GEMINI_API_KEY` in frontend environment variables (`VITE_*`). Set `GEMINI_API_KEY` (and optional `GEMINI_MODEL`, defaulting to `gemini-2.5-flash`) exclusively on the server / Cloud Run environment. Without `GEMINI_API_KEY`, every module remains 100% functional via verified deterministic fallbacks.
+> **Security & cost:** Never put `OPENAI_API_KEY` or any provider credential in frontend environment variables (`VITE_*`). Set it only on the server or as a Cloud Run secret. Defaults are `OPENAI_MODEL=gpt-6-luna`, `OPENAI_BASE_URL=https://api.openai.com/v1`, and `AI_REASONING_EFFORT=low`; generic `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL` aliases are also accepted. For another compatible provider, set its base URL and model ID. The API key is not included in Git. The proxy enforces 30 requests/minute per client and engine-specific output-token caps; set a monthly spend cap in the provider account as well. Without a configured key, every module remains functional through deterministic local fallbacks. See [AI_INTEGRATION.md](./AI_INTEGRATION.md) for setup, provider compatibility, and billing notes.

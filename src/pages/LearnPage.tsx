@@ -87,8 +87,8 @@ export function LearnPage() {
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={gapResult.source === 'gemini' ? 'emerald' : 'slate'}>
-                {gapResult.source === 'gemini' ? 'Gemini Verified' : 'Deterministic Fallback'}
+              <Badge tone={gapResult.source === 'ai' ? 'emerald' : 'slate'}>
+                {gapResult.source === 'ai' ? 'AI Verified' : 'Deterministic Fallback'}
               </Badge>
               <Badge tone={gapResult.data.overall_status === 'needs_more_data' ? 'amber' : 'blue'}>
                 {gapResult.data.overall_status.replaceAll('_', ' ')}

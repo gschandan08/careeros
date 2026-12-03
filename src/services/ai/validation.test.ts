@@ -227,7 +227,7 @@ describe('strict engine response validation', () => {
 });
 
 describe('deterministic fallbacks and adversarial safety', () => {
-  it('returns a Gemini response only when it passes the client-side validator', async () => {
+  it('returns an AI provider response only when it passes the client-side validator', async () => {
     const valid = {
       engine: 'career_discovery.v1', status: 'ok', profile_completeness: 50,
       recommendations: [{
@@ -237,7 +237,7 @@ describe('deterministic fallbacks and adversarial safety', () => {
     };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: valid }) }));
     const result = await discoverCareers(ARJUN_DEMO_PERSONA);
-    expect(result.source).toBe('gemini');
+    expect(result.source).toBe('ai');
     expect(result.data.recommendations[0].track_id).toBe('backend-engineering');
   });
 
@@ -366,12 +366,16 @@ describe('local storage sanitization & core calculations', () => {
           userDeadline: '2027-05-20',
         },
       ],
+      agentMessages: [
+        { id: 'legacy-message', sender: 'agent', content: 'Legacy saved response', timestamp: 'Saved', source: 'gemini' },
+      ],
     };
     const sanitized = sanitizeCareerDNA(raw);
     expect(sanitized.personalDetails?.email).toBe('student@college.edu');
     expect(sanitized.personalDetails?.linkedinUrl).toBeUndefined();
     expect(sanitized.customOpportunities?.length).toBe(1);
     expect(sanitized.customOpportunities?.[0].isDemoSample).toBe(false);
+    expect(sanitized.agentMessages?.[0]?.source).toBe('ai');
 
     const validImport = validateImportedCareerDNA(JSON.parse(JSON.stringify(sanitized)));
     expect(validImport.ok).toBe(true);

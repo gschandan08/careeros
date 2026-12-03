@@ -644,12 +644,12 @@ async function runWithValidation<T>(
 ): Promise<EngineRun<T>> {
   try {
     const first = await requestEngine(engine, input);
-    if (validate(first)) return { data: first, source: 'gemini' };
+    if (validate(first)) return { data: first, source: 'ai' };
     const repaired = await requestEngine(engine, input, {
       errors: ['The output did not satisfy the application semantic validator: schema, catalog, arithmetic, reference, or ordering checks failed. Return corrected JSON only.'],
       previous_output: first,
     });
-    if (validate(repaired)) return { data: repaired, source: 'gemini' };
+    if (validate(repaired)) return { data: repaired, source: 'ai' };
     return { data: fallback(), source: 'fallback', message: 'The AI response failed validation after one repair attempt. Showing the deterministic fallback.' };
   } catch (error) {
     return {

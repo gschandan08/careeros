@@ -169,7 +169,7 @@ export function LandingPage({
               Schema-validated AI with deterministic fallback
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Every Gemini response is validated for math, catalog IDs, and honesty rules—and falls
+              Every AI provider response is validated for math, catalog IDs, and honesty rules—and falls
               back cleanly when offline so every module remains functional 100% of the time.
             </p>
           </Card>

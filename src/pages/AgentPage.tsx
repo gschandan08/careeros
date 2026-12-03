@@ -202,8 +202,8 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
                   <div className="mt-2 flex items-center justify-between gap-3 text-[10px] opacity-65">
                     <span>
                       {isAgent
-                        ? msg.source === 'gemini'
-                          ? 'Gemini Verified'
+                        ? msg.source === 'ai'
+                          ? 'AI Verified'
                           : 'Grounded Local Fallback'
                         : dna.name || 'You'}
                     </span>

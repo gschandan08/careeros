@@ -55,7 +55,7 @@ export interface CareerDnaV1 {
 
 export interface EngineRun<T> {
   data: T;
-  source: 'gemini' | 'fallback';
+  source: 'ai' | 'fallback';
   message?: string;
 }
 

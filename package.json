@@ -9,10 +9,11 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server/index.mjs",
+    "dev:server": "node --env-file-if-exists=.env server/index.mjs"
   },
   "dependencies": {
-    "@google/genai": "^3.6.1",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.86.0",
     "react": "^19.3.1",

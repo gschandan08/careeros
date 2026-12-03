@@ -162,8 +162,8 @@ export function OpportunitiesPage() {
               <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               AI Opportunity Matcher (match-v1) Applied
             </div>
-            <Badge tone={aiRun.source === 'gemini' ? 'emerald' : 'slate'}>
-              {aiRun.source === 'gemini' ? 'Gemini Verified' : 'Deterministic Fallback'}
+            <Badge tone={aiRun.source === 'ai' ? 'emerald' : 'slate'}>
+              {aiRun.source === 'ai' ? 'AI Verified' : 'Deterministic Fallback'}
             </Badge>
           </div>
           <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{aiRun.data.data_caveat}</p>
