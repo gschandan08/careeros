@@ -1,8 +1,14 @@
+import { findCareer } from '../guidance/catalog';
+import { EXPLORING } from '../guidance/materials';
+import { restoreGuidance } from '../guidance/restore';
+import { OPPORTUNITY_CATEGORIES } from '../types/career';
 import {
   ARJUN_DEMO_PERSONA,
+  createBlankCareerDNA,
   CAREER_TRACKS,
   DEFAULT_LEARNING_MODULES,
   getMilestonesForTrack,
+  getLearningForTrack,
 } from '../data/demoPersona';
 import { INDIA_PATHWAY_ROUTES } from '../data/indiaPathways';
 import type {
@@ -36,7 +42,7 @@ import { levelFromProficiency } from './careerCalculations';
 
 export const STORAGE_KEY = 'careeros_career_dna_v1';
 
-const VALID_TRACK_IDS = new Set(CAREER_TRACKS.map((t) => t.id));
+const VALID_TRACK_IDS = new Set([EXPLORING, ...CAREER_TRACKS.map((t) => t.id)]);
 const VALID_SKILL_CATEGORIES = new Set<SkillCategory>([
   'Languages',
   'Backend & APIs',
@@ -44,10 +50,12 @@ const VALID_SKILL_CATEGORIES = new Set<SkillCategory>([
   'AI & Data',
   'Web & Frontend',
   'CS Fundamentals',
+  'Professional Practice',
 ]);
 const VALID_MILESTONE_PHASES = new Set<MilestonePhase>([
   'Foundation',
   'Core Engineering',
+  'Core Practice',
   'Projects & Proof',
   'Internship Readiness',
 ]);
@@ -73,12 +81,7 @@ const VALID_ACHIEVEMENT_CATS = new Set<AchievementItem['category']>([
   'Competition',
   'Community',
 ]);
-const VALID_OPPORTUNITY_CATS = new Set<OpportunityCategory>([
-  'Internship',
-  'Hackathon',
-  'Scholarship',
-  'Competition',
-]);
+const VALID_OPPORTUNITY_CATS = new Set<OpportunityCategory>(OPPORTUNITY_CATEGORIES);
 const VALID_APP_STATUSES = new Set<ApplicationStatus>([
   'Saved',
   'Preparing',
@@ -208,21 +211,11 @@ function sanitizeMilestones(raw: unknown, trackId: string): RoadmapMilestone[] |
       isCustom: typeof item.isCustom === 'boolean' ? item.isCustom : undefined,
     }));
 
-  return cleaned.length > 0 ? cleaned : null;
+  return cleaned;
 }
 
-function createDefaultLearningModules(isDemoPersona: boolean): LearningModule[] {
-  return DEFAULT_LEARNING_MODULES.map((lm) => ({
-    ...lm,
-    topics: [...lm.topics],
-    ...(isDemoPersona ? {} : { completedHours: 0, status: 'Not Started' as const }),
-  }));
-}
-
-function sanitizeLearningModules(raw: unknown, isDemoPersona: boolean): LearningModule[] {
-  if (!Array.isArray(raw)) {
-    return createDefaultLearningModules(isDemoPersona);
-  }
+function sanitizeLearningModules(raw: unknown, fallback: () => LearningModule[]): LearningModule[] {
+  if (!Array.isArray(raw)) return fallback();
   const cleaned = raw
     .filter((item): item is Record<string, unknown> => isPlainObject(item) && typeof item.title === 'string' && item.title.trim().length > 0)
     .map((item, idx) => {
@@ -253,9 +246,7 @@ function sanitizeLearningModules(raw: unknown, isDemoPersona: boolean): Learning
       };
     });
 
-  return cleaned.length > 0
-    ? cleaned
-    : createDefaultLearningModules(isDemoPersona);
+  return cleaned;
 }
 
 function sanitizeProjects(raw: unknown): ProjectItem[] {
@@ -342,7 +333,7 @@ function sanitizeCustomOpportunities(raw: unknown): OpportunityItem[] {
 
 function sanitizeApplicationTracker(raw: unknown): Record<string, ApplicationTrackEntry> {
   if (!isPlainObject(raw)) return {};
-  const result: Record<string, ApplicationTrackEntry> = {};
+  const result: Record<string, ApplicationTrackEntry> = Object.create(null);
   for (const [key, value] of Object.entries(raw)) {
     if (!key.trim() || !isPlainObject(value)) continue;
     if (!VALID_APP_STATUSES.has(value.status as ApplicationStatus)) continue;
@@ -433,7 +424,7 @@ function sanitizeAgentMessages(raw: unknown): AgentMessage[] {
 
 function sanitizeStringRecord(raw: unknown): Record<string, string> {
   if (!isPlainObject(raw)) return {};
-  const result: Record<string, string> = {};
+  const result: Record<string, string> = Object.create(null);
   for (const [k, v] of Object.entries(raw)) {
     if (typeof v === 'string' && v.trim()) {
       result[k] = v.trim();
@@ -469,25 +460,27 @@ function sanitizePathwaySelection(raw: unknown): AcademicPathwaySelection | unde
 
 export function sanitizeCareerDNA(raw: unknown): CareerDNA {
   if (!isPlainObject(raw)) {
-    return ARJUN_DEMO_PERSONA;
+    return createBlankCareerDNA();
   }
 
   // Require at least a valid string name and recognizable profile shape
   if (typeof raw.name !== 'string') {
-    return ARJUN_DEMO_PERSONA;
+    return createBlankCareerDNA();
   }
 
   const targetTrackId =
     typeof raw.targetTrackId === 'string' && VALID_TRACK_IDS.has(raw.targetTrackId)
       ? raw.targetTrackId
-      : ARJUN_DEMO_PERSONA.targetTrackId;
+      : raw.isDemoPersona === true ? ARJUN_DEMO_PERSONA.targetTrackId : EXPLORING;
 
+  const guidance = restoreGuidance(raw.guidance);
+  const educationRouteId = findCareer(targetTrackId)?.routes.find(r => r.id === raw.educationRouteId)?.id;
   const rawAcademic = isPlainObject(raw.academic) ? raw.academic : {};
   const sanitizedSkills = sanitizeSkills(raw.skills);
   const sanitizedMilestones = sanitizeMilestones(raw.milestones, targetTrackId);
 
   if (sanitizedSkills === null) {
-    return ARJUN_DEMO_PERSONA;
+    return createBlankCareerDNA();
   }
 
   const isDemoPersona =
@@ -498,14 +491,14 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
     isDemoPersona,
     onboardingCompleted:
       typeof raw.onboardingCompleted === 'boolean' ? raw.onboardingCompleted : true,
-    name: raw.name.trim() || (isDemoPersona ? ARJUN_DEMO_PERSONA.name : 'Student'),
+    name: raw.name.trim() || (isDemoPersona ? ARJUN_DEMO_PERSONA.name : raw.onboardingCompleted === false ? '' : 'Student'),
     academic: {
       degree:
         typeof rawAcademic.degree === 'string' && rawAcademic.degree.trim()
           ? rawAcademic.degree.trim()
           : isDemoPersona
             ? ARJUN_DEMO_PERSONA.academic.degree
-            : 'B.Tech',
+            : 'Not specified',
       branch:
         typeof rawAcademic.branch === 'string' && rawAcademic.branch.trim()
           ? rawAcademic.branch.trim()
@@ -526,7 +519,9 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
             ? ARJUN_DEMO_PERSONA.academic.institution
             : '',
     },
-    pathway: sanitizePathwaySelection(raw.pathway),
+    pathway: sanitizePathwaySelection(raw.pathway), guidance, educationRouteId,
+    milestoneHistory: sanitizeMilestones(raw.milestoneHistory, targetTrackId) ?? [],
+    learningHistory: sanitizeLearningModules(raw.learningHistory, () => []),
     personalDetails: sanitizePersonalDetails(raw.personalDetails),
     interests:
       Array.isArray(raw.interests)
@@ -549,8 +544,8 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
         ? ARJUN_DEMO_PERSONA.projects
         : [],
     milestones:
-      sanitizedMilestones ?? getMilestonesForTrack(targetTrackId, isDemoPersona),
-    learningModules: sanitizeLearningModules(raw.learningModules, isDemoPersona),
+      sanitizedMilestones ?? getMilestonesForTrack(targetTrackId, isDemoPersona, guidance, educationRouteId),
+    learningModules: sanitizeLearningModules(raw.learningModules, () => isDemoPersona ? DEFAULT_LEARNING_MODULES : getLearningForTrack(targetTrackId)),
     achievements: Array.isArray(raw.achievements)
       ? sanitizeAchievements(raw.achievements)
       : isDemoPersona
@@ -596,16 +591,16 @@ export function validateImportedCareerDNA(raw: unknown): { ok: true; data: Caree
 export function loadCareerDNA(): CareerDNA {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return ARJUN_DEMO_PERSONA;
+      return createBlankCareerDNA();
     }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return ARJUN_DEMO_PERSONA;
+      return createBlankCareerDNA();
     }
     const parsed: unknown = JSON.parse(raw);
     return sanitizeCareerDNA(parsed);
   } catch {
-    return ARJUN_DEMO_PERSONA;
+    return createBlankCareerDNA();
   }
 }
 

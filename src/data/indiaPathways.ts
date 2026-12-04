@@ -94,7 +94,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           {
             label: 'No direct tech job exit',
             roles: 'Continue into Intermediate (MPC) or Diploma',
-            note: 'Formal engineering and software roles in India require at least a Diploma or UG degree.',
+            note: 'Entry requirements vary by role. Prioritise school, exploration and supervised activities at this stage.',
           },
         ],
         suggestedMilestone: {
@@ -135,7 +135,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         internshipWindows: [
           {
             window: 'Post-12th Counseling Break (Jun–Aug)',
-            focus: 'Learn Git, Linux basics, and C/Python before Semester 1 starts—puts you 6 months ahead of peers.',
+            focus: 'Learn Git, Linux basics, and C/Python before Semester 1 starts.',
           },
         ],
         jobExitPoints: [
@@ -162,10 +162,10 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           'Core CS/Engineering degree where your skills, GitHub projects, hackathons, internships, and CGPA turn into real offers—or prepare you for GATE/MS.',
         entranceExams: [
           {
-            name: 'GATE (CS / DA / EC / EE) — Attempt 1 in 3rd Year, Main in 4th Year',
+            name: 'GATE (choose a paper accepted by the programme)',
             timing: 'Feb of 3rd & Final Year',
-            unlocks: 'IIT/IISc/NIT M.Tech with AICTE stipend, Direct PhD, and PSU engineering jobs',
-            prepNote: '3rd-year students are eligible for GATE—use it as a real benchmark.',
+            unlocks: 'Applications to eligible postgraduate programmes and selected employer recruitment processes; funding and selection are separate',
+            prepNote: 'Check the current GATE qualification and year-of-study rules before registering.',
           },
           {
             name: 'GRE & IELTS / TOEFL (if targeting MS abroad)',
@@ -181,23 +181,23 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           },
           {
             window: 'After 3rd Year (Pre-Final Summer · Sem 6 → 7)',
-            focus: 'Prime campus & off-campus internship season (SDE, Backend, AI/ML, Cloud) with Pre-Placement Offer (PPO) conversion.',
+            focus: 'Prime campus & off-campus internship season (SDE, Backend, AI/ML, Cloud) ; any return offer is a separate employer decision.',
           },
           {
             window: 'Final Year (Sem 8 · 6-Month Internship)',
-            focus: 'Industry capstone internship converting into full-time FTE role.',
+            focus: 'Ask your department whether a supervised industry capstone can count towards the degree. A later job requires a separate offer.',
           },
         ],
         jobExitPoints: [
           {
             label: 'Primary Job Exit — Direct After B.Tech',
             roles: 'Software Engineer (SDE-1), Backend / Full-Stack / Cloud / Junior ML Engineer, Analyst',
-            note: 'Strongest exit point if you have 2+ deployed projects, DSA fundamentals, and an internship. You can still pursue M.Tech/MS/MBA after 1–2 years of work.',
+            note: 'Review advertised requirements and show evidence of your work. Postgraduate study can remain a later option.',
           },
           {
             label: 'PSU / Government Tech Exit via GATE',
-            roles: 'ISRO, DRDO, BARC, IOCL, NTPC, NIC Technical Officer',
-            note: 'Uses Final-Year GATE score + technical interview.',
+            roles: 'Technical roles in participating organisations, subject to a specific recruitment notice',
+            note: 'Check the year, discipline and selection process in each notice. A GATE result is not a job offer.',
           },
         ],
         suggestedMilestone: {
@@ -214,19 +214,19 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         title: 'Postgraduate Specialization (M.Tech / MS by Research)',
         duration: '2 years',
         summary:
-          'Deepen specialization in Distributed Systems, AI/ML, VLSI, or Security through IIT/IISc/NIT/IIIT labs, thesis work, and senior campus placements.',
+          'Deepen specialization in Distributed Systems, AI/ML, VLSI, or Security through IIT/IISc/NIT/IIIT labs, thesis work, and supervised projects.',
         entranceExams: [
           {
             name: 'GATE Score + COAP / CCMT Counseling + IIIT PGEE',
             timing: 'Mar–Jul post-GATE results',
             unlocks: 'IITs, IISc Bengaluru, NITs, and IIIT Hyderabad M.Tech/MS seats',
-            prepNote: 'MS by Research seats often value strong projects and interviews even at moderate GATE ranks.',
+            prepNote: 'Check programme-specific applications and selection requirements separately from counselling.',
           },
           {
             name: 'UGC-NET / CSIR-NET or Direct Institute PhD Screening',
             timing: 'Final Year of M.Tech',
             unlocks: 'PhD fellowships (JRF) and academic research eligibility across India',
-            prepNote: 'Publishing 1 workshop/conference paper during M.Tech strongly boosts PhD admits.',
+            prepNote: 'Prepare a writing sample or project report; publication and entry requirements vary.',
           },
         ],
         internshipWindows: [
@@ -238,8 +238,8 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         jobExitPoints: [
           {
             label: 'Specialized Industry / R&D Job Exit',
-            roles: 'ML Engineer, Applied Scientist, Systems / Compiler / Cloud Architect, Senior SDE',
-            note: 'Higher technical specialization and stronger access to R&D teams than generalist UG exits.',
+            roles: 'Early-career specialist engineering or research-assistant roles; experience requirements vary',
+            note: 'Use your dissertation and methods as evidence when an advertised role matches your skills.',
           },
         ],
         suggestedMilestone: {
@@ -261,7 +261,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           {
             name: 'IIT / IISc / IIIT Written Test & Research Interview (or Direct PhD after B.Tech)',
             timing: 'Apr–Jun (Autumn cycle) & Nov–Dec (Spring cycle)',
-            unlocks: 'Funded PhD fellowship (PMRF / Institute Assistantship / JRF)',
+            unlocks: 'An application to a doctoral programme; confirm funding and fellowship rules separately',
             prepNote: 'Prepare a 1-page research statement aligned to 2–3 target faculty labs.',
           },
         ],
@@ -275,7 +275,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           {
             label: 'Research, Academia & Deep-Tech Leadership',
             roles: 'Research Scientist, Assistant Professor (IIT/NIT/IIIT), Principal AI/Systems Architect, Deep-Tech Founder',
-            note: 'Highest research autonomy; publications and open-source artifacts serve as your portfolio.',
+            note: 'Show your contribution to research. Faculty and senior roles usually have additional selection criteria.',
           },
         ],
         suggestedMilestone: {
@@ -337,19 +337,19 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         title: 'Polytechnic Engineering Diploma (CSE / IT / ECE)',
         duration: '3 years',
         summary:
-          'Hands-on engineering labs, programming fundamentals, and mandatory industrial training in the final semester.',
+          'Hands-on engineering labs, programming fundamentals, and industrial training where offered by the institution.',
         entranceExams: [
           {
             name: 'State ECET (TS/AP ECET, LEET, JELET)',
             timing: 'May–Jun of Diploma Final Year',
-            unlocks: 'Direct 2nd-Year B.Tech Lateral Entry (saves 1 year vs 10+2+4)',
-            prepNote: 'Strong ECET rank opens top state engineering colleges.',
+            unlocks: 'Application for lateral entry where the state and institution recognise the diploma and branch',
+            prepNote: 'Check counselling, branch equivalence and seat availability in the state notification.',
           },
         ],
         internshipWindows: [
           {
             window: 'Diploma 6th Semester Industrial Training',
-            focus: 'Mandatory 4–6 month apprenticeship / software shop / IT support internship.',
+            focus: 'Ask your polytechnic about approved training hosts, supervision and duration.',
           },
         ],
         jobExitPoints: [
@@ -385,14 +385,14 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         internshipWindows: [
           {
             window: 'After 3rd Year Summer & Sem 8 Capstone',
-            focus: 'Campus & off-campus SDE / Cloud / DevOps internships with PPO conversion.',
+            focus: 'Campus & off-campus SDE / Cloud / DevOps internships ; any return offer is separate.',
           },
         ],
         jobExitPoints: [
           {
             label: 'Primary Job Exit — After B.Tech',
             roles: 'Software Engineer, Backend / Cloud / Full-Stack Engineer, PSU Technical Roles',
-            note: 'Identical degree standing to 4-year B.Tech graduates.',
+            note: 'Check degree recognition and each employer’s role-specific requirements.',
           },
         ],
         suggestedMilestone: {
@@ -414,7 +414,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
             name: 'GATE + COAP / CCMT',
             timing: 'Feb–Jul',
             unlocks: 'IIT / IISc / NIT M.Tech programs',
-            prepNote: 'Fully open to lateral-entry B.Tech graduates.',
+            prepNote: 'Check the postgraduate programme’s required degree and GATE paper.',
           },
         ],
         internshipWindows: [
@@ -425,7 +425,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         ],
         jobExitPoints: [
           {
-            label: 'Senior Specialist / R&D Exit',
+            label: 'Specialist / R&D career options',
             roles: 'Systems Engineer, ML Engineer, Cloud Architect',
             note: 'Strong trajectory for deep technical leadership.',
           },
@@ -445,7 +445,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
     title: '10th → Intermediate → B.Sc CS / BCA → MCA / M.Sc → PhD',
     shortTitle: 'Inter → BCA / B.Sc CS → MCA → PhD',
     tagline:
-      'Software and computing pathway for students choosing BCA or B.Sc Computer Science, with NIMCET/CUET-PG to NIT MCA and full parity with B.Tech roles.',
+      'Software and computing pathway for students choosing BCA or B.Sc Computer Science, with NIMCET for participating MCA programmes or other institution-specific admission routes.',
     defaultTargetStageId: 'pg-mca',
     stages: [
       {
@@ -453,7 +453,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         shortLabel: 'Class 10',
         title: 'Class 10 Board Foundation',
         duration: '1 year',
-        summary: 'Keep Mathematics open in Class 11–12 if possible (required for NIT MCA via NIMCET).',
+        summary: 'Check subject requirements for your proposed undergraduate course and the current NIMCET brochure; school subjects alone do not establish postgraduate eligibility.',
         entranceExams: [
           {
             name: 'Class 10 Board Exams',
@@ -529,7 +529,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           {
             name: 'NIMCET (NIT MCA Common Entrance Test) & CUET-PG / State ICET',
             timing: 'May–Jun of Final Year',
-            unlocks: 'NIT MCA programs (strongest software placement parity with B.Tech)',
+            unlocks: 'MCA applications at NIMCET participating institutes',
             prepNote: 'Mathematics carries the highest weight in NIMCET—start 6–9 months ahead.',
           },
         ],
@@ -560,26 +560,26 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
         title: 'Postgraduate Computing (MCA / M.Sc CS)',
         duration: '2 years',
         summary:
-          'Achieve full software-engineering placement parity with B.Tech CSE and unlock GATE / UGC-NET for research.',
+          'Develop computing expertise; compare role descriptions and research-programme eligibility before you apply.',
         entranceExams: [
           {
             name: 'GATE (CS / DA) or UGC-NET',
             timing: 'Final Year of MCA / M.Sc',
             unlocks: 'PhD admission, M.Tech (optional), and PSU/research fellowships',
-            prepNote: 'MCA graduates are eligible for GATE CS/DA and IIT/NIT PhD programs.',
+            prepNote: 'Check the exam paper and the target department’s qualifying degree requirements separately.',
           },
         ],
         internshipWindows: [
           {
             window: 'MCA Year 1 Summer & Final Semester (6-Month Internship)',
-            focus: 'Product-company SDE, Backend, and Data Engineering internships with PPO conversion.',
+            focus: 'Product-company SDE, Backend, and Data Engineering internships ; any return offer is separate.',
           },
         ],
         jobExitPoints: [
           {
             label: 'Primary Software Job Exit — After MCA',
             roles: 'Software Development Engineer (SDE), Backend / Cloud / Data Engineer',
-            note: 'NIT and top-university MCA placements match B.Tech CSE software roles.',
+            note: 'Compare published placement reports and role requirements rather than assuming degree equivalence.',
           },
         ],
         suggestedMilestone: {
@@ -680,7 +680,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           {
             name: 'CUET-UG / UCEED (Design) / IIT Madras BS Qualifier',
             timing: 'Jan–Jul of Class 12',
-            unlocks: 'B.Com/B.Sc/BA + UCEED B.Des + IITM BS in Data Science (open to all streams!)',
+            unlocks: 'B.Com/B.Sc/BA + UCEED B.Des + IITM BS in Data Science (check each programme’s subject rules)',
             prepNote: 'IIT Madras BS in Data Science accepts non-PCM students via its qualifier exam.',
           },
         ],
@@ -717,7 +717,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
             name: 'CAT / CUET-PG / GATE (DA / Humanities) — Optional PG',
             timing: 'Final Year of UG',
             unlocks: 'MBA Tech/Product, M.Sc Data Science, or specialized PG programs',
-            prepNote: 'Strong portfolio + internships often beat extra degrees for product/analytics roles.',
+            prepNote: 'Compare the qualifications and portfolio evidence requested by roles that interest you.',
           },
         ],
         internshipWindows: [
@@ -730,7 +730,7 @@ export const INDIA_PATHWAY_ROUTES: IndiaPathwayRoute[] = [
           {
             label: 'Primary Job Exit — Interdisciplinary Tech',
             roles: 'Data Analyst, Product/UI Engineer, Frontend Developer, QA / Tech Consultant',
-            note: 'Public GitHub/portfolio projects are your strongest equalizer.',
+            note: 'Use a project, report or case study to show what you can do.',
           },
         ],
         suggestedMilestone: {

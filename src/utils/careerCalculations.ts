@@ -1,4 +1,6 @@
-import { CAREER_TRACKS, DEMO_OPPORTUNITIES, PROJECT_IDEA_CATALOG } from '../data/demoPersona';
+import { exploringTrack } from '../guidance/materials';
+import { getGuidance, rankCareers } from '../guidance/engine';
+import { CAREER_TRACKS, DEMO_OPPORTUNITIES, PROJECT_IDEA_CATALOG, isEngineeringTrack } from '../data/demoPersona';
 import type {
   CareerDNA,
   CareerTrack,
@@ -44,7 +46,7 @@ export function levelFromProficiency(proficiency: number): SkillLevel {
 }
 
 export function getTargetTrack(dna: CareerDNA): CareerTrack {
-  return CAREER_TRACKS.find((t) => t.id === dna.targetTrackId) ?? CAREER_TRACKS[0];
+  return CAREER_TRACKS.find((t) => t.id === dna.targetTrackId) ?? exploringTrack;
 }
 
 export function computeCareerReadiness(dna: CareerDNA): ReadinessBreakdown {
@@ -93,7 +95,7 @@ export function computeCareerReadiness(dna: CareerDNA): ReadinessBreakdown {
   const projectsScore = clamp(projectPoints);
 
   // 4. Academic readiness (0 - 100)
-  const cgpaNormalized = clamp(((dna.academic.cgpa - 5.0) / 4.5) * 100, 35, 100);
+  const cgpaNormalized = dna.academic.cgpa > 0 ? clamp(((dna.academic.cgpa - 5.0) / 4.5) * 100, 35, 100) : 0;
   const academicScore = clamp(cgpaNormalized);
 
   // Weighted Career Readiness Score
@@ -116,9 +118,11 @@ export function computeCareerReadiness(dna: CareerDNA): ReadinessBreakdown {
 
   let recommendedNextAction: ReadinessBreakdown['recommendedNextAction'];
 
-  if (dna.skills.length === 0) {
+  if (track.id === exploringTrack.id) {
+    recommendedNextAction = { title: 'Compare two career paths', description: 'Explore what you enjoy and check the education routes before choosing a goal.', targetRoute: 'discover', ctaLabel: 'Explore careers' };
+  } else if (dna.skills.length === 0) {
     recommendedNextAction = {
-      title: 'Add your core engineering skills',
+      title: 'Record your starting skills',
       description: 'Career DNA needs your current skill baseline to calibrate your roadmap.',
       targetRoute: 'learn',
       ctaLabel: 'Open Learn & Upskill',
@@ -136,7 +140,7 @@ export function computeCareerReadiness(dna: CareerDNA): ReadinessBreakdown {
     recommendedNextAction = {
       title: `Build an Intermediate ${track.title.split(' ')[0]} Project`,
       description:
-        'Moving from beginner utilities to a tested, database-backed project gives the strongest boost to internship proof.',
+        'Make a reviewable piece of work, explain your decisions and ask for feedback.',
       targetRoute: 'projects',
       ctaLabel: 'Add Project Proof',
     };
@@ -149,7 +153,7 @@ export function computeCareerReadiness(dna: CareerDNA): ReadinessBreakdown {
     };
   } else {
     recommendedNextAction = {
-      title: 'Review matched internship & hackathon opportunities',
+      title: 'Review opportunities for your next step',
       description: 'Your core milestones are complete. Inspect matching roles and track your applications.',
       targetRoute: 'opportunities',
       ctaLabel: 'Explore Opportunities',
@@ -170,67 +174,19 @@ export function computeCareerReadiness(dna: CareerDNA): ReadinessBreakdown {
 }
 
 export function computeTrackSuitabilities(dna: CareerDNA): TrackSuitability[] {
-  return CAREER_TRACKS.map((track) => {
-    const matchedSkills: string[] = [];
-    const gapSkills: string[] = [];
-    let skillMatchWeighted = 0;
-    let totalWeight = 0;
-
+  return rankCareers(getGuidance(dna)).flatMap(({ career, score, reasons }) => {
+    const track = CAREER_TRACKS.find(t => t.id === career.id);
+    if (!track) return [];
+    const matchedSkills: string[] = [], gapSkills: string[] = [];
     for (const req of track.requiredSkills) {
-      const current = findMatchingSkillProficiency(dna, req.name);
-      totalWeight += req.weight;
-      if (current >= 35) {
-        matchedSkills.push(req.name);
-      } else {
-        gapSkills.push(req.name);
-      }
-      skillMatchWeighted += Math.min(1, current / req.targetProficiency) * req.weight * 100;
+      (findMatchingSkillProficiency(dna, req.name) >= 35 ? matchedSkills : gapSkills).push(req.name);
     }
-
-    const skillScore = totalWeight > 0 ? skillMatchWeighted / totalWeight : 0;
-
-    // Interest alignment bonus
-    const interestOverlap = track.idealForInterests.filter((interest) =>
-      dna.interests.some(
-        (userInt) =>
-          userInt.toLowerCase().includes(interest.toLowerCase()) ||
-          interest.toLowerCase().includes(userInt.toLowerCase())
-      )
-    );
-    const interestScore =
-      track.idealForInterests.length > 0
-        ? (interestOverlap.length / Math.min(2, track.idealForInterests.length)) * 100
-        : 50;
-
-    const suitabilityScore = clamp(skillScore * 0.55 + Math.min(100, interestScore) * 0.45);
-
-    const interestNote =
-      interestOverlap.length > 0
-        ? `Matches your stated interest in ${interestOverlap.join(' & ')}.`
-        : 'Expands beyond your current primary interests.';
-
-    const skillNote =
-      matchedSkills.length > 0
-        ? `Leverages your current foundation in ${matchedSkills.slice(0, 3).join(', ')}.`
-        : 'Requires building core stack skills from scratch.';
-
-    const gapNote =
-      gapSkills.length > 0
-        ? `Primary gaps to unlock internships: ${gapSkills.slice(0, 3).join(', ')}.`
-        : 'Core technical stack meets baseline expectations.';
-
-    return {
-      track,
-      suitabilityScore,
-      matchedSkills,
-      gapSkills,
-      explanation: `${interestNote} ${skillNote} ${gapNote}`,
-    };
-  }).sort((a, b) => b.suitabilityScore - a.suitabilityScore);
+    return [{ track, suitabilityScore: score, matchedSkills, gapSkills, explanation: reasons.join(' ') }];
+  });
 }
 
 export function getAllOpportunities(dna: CareerDNA) {
-  return [...(dna.customOpportunities ?? []), ...DEMO_OPPORTUNITIES];
+  return [...(dna.customOpportunities ?? []), ...(isEngineeringTrack(dna.targetTrackId) ? DEMO_OPPORTUNITIES : [])];
 }
 
 export function computeOpportunityMatches(dna: CareerDNA): OpportunityMatch[] {
@@ -304,7 +260,7 @@ export function computeOpportunityMatches(dna: CareerDNA): OpportunityMatch[] {
         gaps,
       };
     })
-    .sort((a, b) => Number(!a.opportunity.isDemoSample) - Number(!b.opportunity.isDemoSample) || b.matchScore - a.matchScore);
+    .sort((a, b) => Number(a.opportunity.isDemoSample) - Number(b.opportunity.isDemoSample) || b.matchScore - a.matchScore);
 }
 
 export function estimateWeeksToComplete(totalRemainingHours: number, dailyHours: number): number {
@@ -322,7 +278,7 @@ export function getSuggestedProjectIdeas(dna: CareerDNA): ProjectIdeaTemplate[] 
       .map((req) => normalizeSkillName(req.name))
   );
 
-  return PROJECT_IDEA_CATALOG.filter((idea) => !existingTitles.has(idea.title.toLowerCase()))
+  return PROJECT_IDEA_CATALOG.filter((idea) => idea.trackId === dna.targetTrackId && !existingTitles.has(idea.title.toLowerCase()))
     .map((idea) => {
       const trackBonus = idea.trackId === dna.targetTrackId ? 10 : 0;
       const gapHits = idea.skills.filter((s) => missingSet.has(normalizeSkillName(s))).length;
@@ -347,14 +303,14 @@ export function buildTodayStudyPlan(dna: CareerDNA): DailyStudyBlock[] {
     dna.learningModules[0];
 
   const primaryHours = Number((total * 0.6).toFixed(1));
-  const secondaryHours = Number(Math.max(0.25, total - primaryHours).toFixed(1));
+  const secondaryHours = Number((total - primaryHours).toFixed(1));
 
   return [
     {
       title: activeMilestone ? activeMilestone.title : 'Core Track Milestone Practice',
       focus: activeMilestone
         ? `Hands-on milestone execution (${activeMilestone.linkedSkills.join(', ') || 'Core focus'})`
-        : 'Build and test one small code increment for your target track.',
+        : 'Try a small task for your chosen career and record what you learn.',
       hours: primaryHours,
       route: 'roadmap',
     },
@@ -390,12 +346,12 @@ export function generateResumeMarkdown(dna: CareerDNA, readiness?: ReadinessBrea
     '',
     '## Summary',
     details.bio ||
-      `${dna.academic.year} ${dna.academic.degree} ${dna.academic.branch} student focused on ${track.title.toLowerCase()}. Goal: ${dna.primaryGoal || `build engineering proof for ${track.title}`}.`,
+      `${dna.academic.year} ${dna.academic.degree} ${dna.academic.branch} student focused on ${track.title.toLowerCase()}. Goal: ${dna.primaryGoal || `build evidence for ${track.title}`}.`,
     '',
     '## Education',
-    `- **${dna.academic.institution || 'Engineering Institution'}** — ${dna.academic.degree} in ${dna.academic.branch} (${dna.academic.year}) · CGPA: ${dna.academic.cgpa.toFixed(1)}/10`,
+    `- **${dna.academic.institution || 'Institution not recorded'}** — ${dna.academic.degree} in ${dna.academic.branch} (${dna.academic.year})${dna.academic.cgpa > 0 ? ` · CGPA: ${dna.academic.cgpa.toFixed(1)}/10` : ''}`,
     '',
-    '## Technical Skills (Self-Reported in Career DNA)',
+    '## Skills (self-reported)',
     dna.skills.length > 0
       ? dna.skills.map((s) => `- **${s.name}** (${s.category}) — ${s.level}`).join('\n')
       : '- Add your skills in Learn & Upskill to populate this section.',
@@ -404,7 +360,7 @@ export function generateResumeMarkdown(dna: CareerDNA, readiness?: ReadinessBrea
     ...(dna.projects.length > 0
       ? dna.projects.flatMap((p) => [
           `### ${p.title} (${p.status} · ${p.complexity})`,
-          `- Stack: ${p.skillsDemonstrated.join(', ')}`,
+          `- Skills: ${p.skillsDemonstrated.join(', ')}`,
           `- Summary: ${p.description}`,
           `- Evidence: ${p.evidenceSummary}`,
           ...(p.repoUrl ? [`- Repository: ${p.repoUrl}`] : []),
@@ -432,7 +388,7 @@ export function generateLinkedInCopy(dna: CareerDNA): { headline: string; about:
 
   const headline =
     dna.personalDetails?.headline ||
-    `${dna.academic.degree} ${dna.academic.branch} (${dna.academic.year}) | ${track.title} | ${topSkills.join(' · ') || 'Software Engineering'}`;
+    `${dna.academic.degree} ${dna.academic.branch} (${dna.academic.year}) | ${track.title} | ${topSkills.join(' · ') || 'Career exploration'}`;
 
   const completedProjects = dna.projects.filter((p) => p.status === 'Completed');
   const projectLine =
@@ -441,7 +397,7 @@ export function generateLinkedInCopy(dna: CareerDNA): { headline: string; about:
           .slice(0, 2)
           .map((p) => p.title)
           .join(' and ')}.`
-      : 'Currently building hands-on engineering projects to turn coursework into working software.';
+      : 'I am exploring ways to demonstrate my skills through practical work.';
 
   const about = [
     `I'm a ${dna.academic.year.toLowerCase()} ${dna.academic.degree} ${dna.academic.branch} student${
@@ -451,7 +407,7 @@ export function generateLinkedInCopy(dna: CareerDNA): { headline: string; about:
       `My current goal is to ${dna.primaryGoal ? dna.primaryGoal.charAt(0).toLowerCase() + dna.primaryGoal.slice(1) : `grow into ${track.title.toLowerCase()} roles`}.`,
     topSkills.length > 0 ? `Core toolkit: ${topSkills.join(', ')}.` : '',
     projectLine,
-    `Always open to feedback on engineering projects, hackathons, and internship opportunities.`,
+    `Always open to feedback on my work and relevant learning or work experience.`,
   ]
     .filter(Boolean)
     .join(' ');

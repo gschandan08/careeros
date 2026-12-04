@@ -1,3 +1,6 @@
+import { rebuildGoalPlan } from '../guidance/progress';
+import { EXPLORING, exploringTrack } from '../guidance/materials';
+import type { GuidanceProfile } from '../guidance/types';
 import {
   ARJUN_DEMO_PERSONA,
   CAREER_TRACKS,
@@ -27,6 +30,7 @@ import type {
 import { levelFromProficiency } from './careerCalculations';
 
 export interface OnboardingPayload {
+  guidance?: GuidanceProfile;
   name: string;
   degree: string;
   branch: string;
@@ -79,46 +83,13 @@ function defaultIsoDate(): string {
 
 export function applyOnboardingTransition(prev: CareerDNA, payload: OnboardingPayload): CareerDNA {
   const wasDemo = prev.isDemoPersona;
-  const trackChanged = prev.targetTrackId !== payload.targetTrackId;
-  const shouldRegenerateRoadmap = wasDemo || trackChanged || prev.milestones.length === 0;
-
-  const nextMilestones = shouldRegenerateRoadmap
-    ? [
-        ...getMilestonesForTrack(payload.targetTrackId),
-        ...(wasDemo ? [] : prev.milestones.filter((m) => m.isCustom)),
-      ]
-    : prev.milestones;
-
-  const nextLearningModules = wasDemo
-    ? DEFAULT_LEARNING_MODULES.map((lm) => ({
-        ...lm,
-        topics: [...lm.topics],
-        completedHours: 0,
-        status: 'Not Started' as const,
-      }))
-    : prev.learningModules.length > 0
-      ? prev.learningModules
-      : DEFAULT_LEARNING_MODULES.map((lm) => ({ ...lm, topics: [...lm.topics] }));
-
-  return {
-    ...prev,
-    isDemoPersona: false,
-    onboardingCompleted: true,
-    name: payload.name.trim(),
-    academic: {
-      degree: payload.degree,
-      branch: payload.branch,
-      year: payload.year,
-      cgpa: payload.cgpa,
-      institution: payload.institution.trim() || '',
-    },
-    pathway: inferPathwayFromAcademic({
-      degree: payload.degree,
-      branch: payload.branch,
-      year: payload.year,
-      cgpa: payload.cgpa,
-      institution: payload.institution.trim() || '',
-    }),
+  const academic = { degree: payload.degree, branch: payload.branch, year: payload.year,
+    cgpa: payload.cgpa, institution: payload.institution.trim() };
+  const next: CareerDNA = {
+    ...prev, isDemoPersona: false, onboardingCompleted: true, name: payload.name.trim(), academic,
+    pathway: !wasDemo && prev.academic.degree === academic.degree ? prev.pathway : inferPathwayFromAcademic(academic),
+    guidance: payload.guidance ?? (wasDemo ? undefined : prev.guidance),
+    educationRouteId: !wasDemo && prev.targetTrackId === payload.targetTrackId ? prev.educationRouteId : undefined,
     personalDetails: {
       ...(wasDemo ? {} : prev.personalDetails),
       ...payload.personalDetails,
@@ -134,9 +105,15 @@ export function applyOnboardingTransition(prev: CareerDNA, payload: OnboardingPa
     customOpportunities: wasDemo ? [] : (prev.customOpportunities ?? []),
     applicationTracker: wasDemo ? {} : (prev.applicationTracker ?? {}),
     agentMessages: wasDemo ? [] : (prev.agentMessages ?? []),
-    milestones: nextMilestones,
-    learningModules: nextLearningModules,
+    milestones: wasDemo ? [] : prev.milestones,
+    learningModules: wasDemo ? [] : prev.learningModules,
+    milestoneHistory: wasDemo ? [] : prev.milestoneHistory,
+    learningHistory: wasDemo ? [] : prev.learningHistory,
+    activities: wasDemo ? [] : prev.activities,
+    quizAnswers: wasDemo ? {} : prev.quizAnswers,
+    interviewCheckedIds: wasDemo ? [] : prev.interviewCheckedIds,
   };
+  return rebuildGoalPlan(next);
 }
 
 export function applyBasicProfileUpdate(prev: CareerDNA, updates: BasicProfileUpdate): CareerDNA {
@@ -198,25 +175,13 @@ export function applyTargetTrackSelection(
   trackId: string,
   updateGoalToo = false
 ): { next: CareerDNA; trackTitle: string } | null {
-  const track = CAREER_TRACKS.find((t) => t.id === trackId);
+  const track = trackId === EXPLORING ? exploringTrack : CAREER_TRACKS.find(t => t.id === trackId);
   if (!track) return null;
-
-  const trackChanged = prev.targetTrackId !== track.id;
-  const nextMilestones = trackChanged
-    ? [...getMilestonesForTrack(track.id), ...prev.milestones.filter((m) => m.isCustom)]
-    : prev.milestones;
-
-  return {
-    trackTitle: track.title,
-    next: {
-      ...prev,
-      targetTrackId: track.id,
-      primaryGoal: updateGoalToo
-        ? `Secure a ${track.title.toLowerCase()} internship`
-        : prev.primaryGoal,
-      milestones: nextMilestones,
-    },
-  };
+  const changed = prev.targetTrackId !== track.id;
+  const next = { ...prev, targetTrackId: track.id,
+    educationRouteId: changed ? undefined : prev.educationRouteId,
+    primaryGoal: updateGoalToo ? (trackId === EXPLORING ? 'Compare career directions' : `Explore a career in ${track.title.toLowerCase()}`) : prev.primaryGoal };
+  return { trackTitle: track.title, next: changed ? rebuildGoalPlan(next) : next };
 }
 
 export function applySkillUpsert(

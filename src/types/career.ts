@@ -1,3 +1,5 @@
+import type { GuidanceProfile } from '../guidance/types';
+
 export type AppRoute =
   | 'landing'
   | 'onboarding'
@@ -18,7 +20,8 @@ export type SkillCategory =
   | 'Databases'
   | 'AI & Data'
   | 'Web & Frontend'
-  | 'CS Fundamentals';
+  | 'CS Fundamentals'
+  | 'Professional Practice';
 
 export interface SkillItem {
   id: string;
@@ -59,6 +62,7 @@ export interface ProjectIdeaTemplate {
 export type MilestonePhase =
   | 'Foundation'
   | 'Core Engineering'
+  | 'Core Practice'
   | 'Projects & Proof'
   | 'Internship Readiness';
 
@@ -171,11 +175,11 @@ export interface ApplicationTrackEntry {
   updatedAt: string;
 }
 
-export type OpportunityCategory =
-  | 'Internship'
-  | 'Hackathon'
-  | 'Scholarship'
-  | 'Competition';
+export const OPPORTUNITY_CATEGORIES = [
+  'Internship', 'Job', 'Apprenticeship', 'Scholarship', 'Fellowship', 'Hackathon', 'Buildathon',
+  'Ideathon', 'Competition', 'Innovation Challenge', 'Workshop', 'Bootcamp', 'Conference', 'Industry Programme',
+] as const;
+export type OpportunityCategory = typeof OPPORTUNITY_CATEGORIES[number];
 
 export interface OpportunityItem {
   id: string;
@@ -230,6 +234,11 @@ export interface CareerDNA {
   name: string;
   academic: AcademicBackground;
   pathway?: AcademicPathwaySelection;
+  guidance?: GuidanceProfile;
+  educationRouteId?: string;
+  /** Non-active progress never contributes to current plan/readiness; restored on returning. */
+  milestoneHistory?: RoadmapMilestone[];
+  learningHistory?: LearningModule[];
   personalDetails?: PersonalDetails;
   interests: string[];
   primaryGoal: string;
