@@ -204,9 +204,17 @@ function sanitizeMilestones(raw: unknown, trackId: string): RoadmapMilestone[] |
   return cleaned.length > 0 ? cleaned : null;
 }
 
-function sanitizeLearningModules(raw: unknown): LearningModule[] {
+function createDefaultLearningModules(isDemoPersona: boolean): LearningModule[] {
+  return DEFAULT_LEARNING_MODULES.map((lm) => ({
+    ...lm,
+    topics: [...lm.topics],
+    ...(isDemoPersona ? {} : { completedHours: 0, status: 'Not Started' as const }),
+  }));
+}
+
+function sanitizeLearningModules(raw: unknown, isDemoPersona: boolean): LearningModule[] {
   if (!Array.isArray(raw)) {
-    return DEFAULT_LEARNING_MODULES.map((lm) => ({ ...lm, topics: [...lm.topics] }));
+    return createDefaultLearningModules(isDemoPersona);
   }
   const cleaned = raw
     .filter((item): item is Record<string, unknown> => isPlainObject(item) && typeof item.title === 'string' && item.title.trim().length > 0)
@@ -240,7 +248,7 @@ function sanitizeLearningModules(raw: unknown): LearningModule[] {
 
   return cleaned.length > 0
     ? cleaned
-    : DEFAULT_LEARNING_MODULES.map((lm) => ({ ...lm, topics: [...lm.topics] }));
+    : createDefaultLearningModules(isDemoPersona);
 }
 
 function sanitizeProjects(raw: unknown): ProjectItem[] {
@@ -396,6 +404,10 @@ function sanitizeAgentMessages(raw: unknown): AgentMessage[] {
           : item.source === 'fallback'
             ? 'fallback'
             : undefined,
+        fallbackReason:
+          typeof item.fallbackReason === 'string' && item.fallbackReason.trim()
+            ? item.fallbackReason.trim().slice(0, 500)
+            : undefined,
         intent: typeof item.intent === 'string' ? item.intent : undefined,
         confidence:
           item.confidence === 'low' || item.confidence === 'medium' || item.confidence === 'high'
@@ -458,17 +470,23 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
     academic: {
       degree:
         typeof rawAcademic.degree === 'string' && rawAcademic.degree.trim()
-          ? rawAcademic.degree
-          : ARJUN_DEMO_PERSONA.academic.degree,
+          ? rawAcademic.degree.trim()
+          : isDemoPersona
+            ? ARJUN_DEMO_PERSONA.academic.degree
+            : 'B.Tech',
       branch:
         typeof rawAcademic.branch === 'string' && rawAcademic.branch.trim()
-          ? rawAcademic.branch
-          : ARJUN_DEMO_PERSONA.academic.branch,
+          ? rawAcademic.branch.trim()
+          : isDemoPersona
+            ? ARJUN_DEMO_PERSONA.academic.branch
+            : '',
       year:
         typeof rawAcademic.year === 'string' && rawAcademic.year.trim()
-          ? rawAcademic.year
-          : ARJUN_DEMO_PERSONA.academic.year,
-      cgpa: toFiniteNumber(rawAcademic.cgpa, ARJUN_DEMO_PERSONA.academic.cgpa, 0, 10),
+          ? rawAcademic.year.trim()
+          : isDemoPersona
+            ? ARJUN_DEMO_PERSONA.academic.year
+            : '',
+      cgpa: toFiniteNumber(rawAcademic.cgpa, isDemoPersona ? ARJUN_DEMO_PERSONA.academic.cgpa : 0, 0, 10),
       institution:
         typeof rawAcademic.institution === 'string'
           ? rawAcademic.institution
@@ -478,13 +496,17 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
     },
     personalDetails: sanitizePersonalDetails(raw.personalDetails),
     interests:
-      Array.isArray(raw.interests) && toStringArray(raw.interests).length > 0
+      Array.isArray(raw.interests)
         ? toStringArray(raw.interests)
-        : [...ARJUN_DEMO_PERSONA.interests],
+        : isDemoPersona
+          ? [...ARJUN_DEMO_PERSONA.interests]
+          : [],
     primaryGoal:
       typeof raw.primaryGoal === 'string'
-        ? raw.primaryGoal
-        : ARJUN_DEMO_PERSONA.primaryGoal,
+        ? raw.primaryGoal.trim()
+        : isDemoPersona
+          ? ARJUN_DEMO_PERSONA.primaryGoal
+          : '',
     targetTrackId,
     dailyStudyHours: toFiniteNumber(raw.dailyStudyHours, 2, 0.5, 12),
     skills: sanitizedSkills,
@@ -495,7 +517,7 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
         : [],
     milestones:
       sanitizedMilestones ?? getMilestonesForTrack(targetTrackId, isDemoPersona),
-    learningModules: sanitizeLearningModules(raw.learningModules),
+    learningModules: sanitizeLearningModules(raw.learningModules, isDemoPersona),
     achievements: Array.isArray(raw.achievements)
       ? sanitizeAchievements(raw.achievements)
       : isDemoPersona
@@ -519,8 +541,20 @@ export function validateImportedCareerDNA(raw: unknown): { ok: true; data: Caree
   if (!isPlainObject(raw)) {
     return { ok: false, error: 'Imported file must be a JSON object.' };
   }
-  if (typeof raw.name !== 'string' || !Array.isArray(raw.skills)) {
+  if (typeof raw.name !== 'string' || !raw.name.trim() || !Array.isArray(raw.skills)) {
     return { ok: false, error: 'Missing required Career DNA fields (name and skills array).' };
+  }
+  if (raw.version !== undefined && raw.version !== 1) {
+    return { ok: false, error: 'Unsupported Career DNA backup version.' };
+  }
+  if (raw.academic !== undefined && !isPlainObject(raw.academic)) {
+    return { ok: false, error: 'Invalid academic section in Career DNA backup.' };
+  }
+  if (
+    raw.targetTrackId !== undefined &&
+    (typeof raw.targetTrackId !== 'string' || !VALID_TRACK_IDS.has(raw.targetTrackId))
+  ) {
+    return { ok: false, error: 'Unsupported targetTrackId in Career DNA backup.' };
   }
   const sanitized = sanitizeCareerDNA({ ...raw, isDemoPersona: false });
   return { ok: true, data: sanitized };

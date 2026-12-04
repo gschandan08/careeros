@@ -183,6 +183,7 @@ export interface AgentMessage {
   content: string;
   timestamp: string;
   source?: 'ai' | 'fallback';
+  fallbackReason?: string;
   intent?: string;
   confidence?: 'low' | 'medium' | 'high';
   evidenceRefs?: string[];

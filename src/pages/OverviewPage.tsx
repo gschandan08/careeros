@@ -256,7 +256,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
                 {dna.activities.slice(0, 5).map((act) => (
                   <li key={act.id} className="text-xs">
                     <div className="text-zinc-800 dark:text-zinc-200">{act.action}</div>
-                    <div className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                    <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
                       {act.timestamp}
                     </div>
                   </li>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Bot,
@@ -39,10 +39,47 @@ const NAV_ITEMS: { id: AppRoute; label: string; icon: React.ComponentType<{ clas
 export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) {
   const { dna, readiness, targetTrack, loadDemoPersona } = useCareerDNA();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const openMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasMobileOpen = useRef(false);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      closeMenuButtonRef.current?.focus();
+    } else if (wasMobileOpen.current) {
+      openMenuButtonRef.current?.focus();
+    }
+    wasMobileOpen.current = mobileOpen;
+  }, [mobileOpen]);
 
   const handleSelect = (route: AppRoute) => {
     onNavigate(route);
     setMobileOpen(false);
+  };
+
+  const handleMobileDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      setMobileOpen(false);
+      return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const focusable = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not([disabled]):not([data-dialog-backdrop]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    const first = focusable[0];
+    const last = focusable.at(-1);
+    if (!first || !last) return;
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   };
 
   const sidebarContent = (
@@ -102,6 +139,7 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
+                aria-current={active ? 'page' : undefined}
                 className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   active
                     ? 'bg-zinc-100 font-medium text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50'
@@ -146,6 +184,12 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 transition-colors dark:bg-zinc-950 dark:text-zinc-100 lg:flex">
+      <a
+        href="#main-content"
+        className="sr-only z-[60] rounded-md bg-white px-3 py-2 text-sm font-medium text-zinc-950 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:ring-2 focus:ring-indigo-500"
+      >
+        Skip to main content
+      </a>
       {/* Desktop sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-60 lg:border-r lg:border-zinc-200 dark:lg:border-zinc-800">
         {sidebarContent}
@@ -154,12 +198,24 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
+          <button
+            type="button"
+            data-dialog-backdrop
+            tabIndex={-1}
+            aria-label="Dismiss navigation"
             onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 border-0 bg-zinc-950/50 p-0 backdrop-blur-[1px]"
           />
-          <div className="relative z-10 w-68 max-w-[85vw] border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+          <div
+            id="mobile-navigation"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Primary navigation"
+            onKeyDown={handleMobileDialogKeyDown}
+            className="relative z-10 w-68 max-w-[85vw] border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+          >
             <button
+              ref={closeMenuButtonRef}
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation menu"
@@ -177,9 +233,12 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={openMenuButtonRef}
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-navigation"
               className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 lg:hidden"
             >
               <Menu className="h-4 w-4" />
@@ -209,7 +268,7 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8">
           {children}
         </main>
       </div>

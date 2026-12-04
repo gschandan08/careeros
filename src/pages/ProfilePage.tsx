@@ -31,7 +31,7 @@ interface ProfilePageProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600';
+  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400';
 
 export function ProfilePage({ onNavigate }: ProfilePageProps) {
   const {
@@ -606,7 +606,11 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
               </Button>
             </div>
           </div>
-          <pre className="mt-3 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
+          <pre
+            tabIndex={0}
+            aria-label="Resume Markdown draft"
+            className="mt-3 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] leading-relaxed text-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+          >
             {resumeMarkdown}
           </pre>
         </Card>
@@ -691,6 +695,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
               <button
                 key={q.id}
                 type="button"
+                aria-pressed={done}
                 onClick={() => toggleInterviewCheck(q.id)}
                 className="flex w-full items-start gap-3 rounded-lg border border-zinc-200 p-3 text-left transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
               >
@@ -742,6 +747,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
           >
             <input
               type="text"
+              aria-label="Achievement title"
               required
               value={achTitle}
               onChange={(e) => setAchTitle(e.target.value)}
@@ -749,6 +755,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
               className={`${INPUT_CLASS} sm:col-span-2`}
             />
             <select
+              aria-label="Achievement category"
               value={achCategory}
               onChange={(e) => setAchCategory(e.target.value as AchievementItem['category'])}
               className={INPUT_CLASS}
@@ -760,6 +767,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
             </select>
             <input
               type="text"
+              aria-label="Achievement date or semester"
               value={achDate}
               onChange={(e) => setAchDate(e.target.value)}
               placeholder="Date / Semester"
@@ -767,6 +775,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
             />
             <input
               type="text"
+              aria-label="Achievement outcome summary"
               value={achDesc}
               onChange={(e) => setAchDesc(e.target.value)}
               placeholder="Short outcome summary"

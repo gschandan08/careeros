@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Check, CheckCircle2, Compass, Loader2, Sparkles } from 'lucide-react';
+import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { CAREER_TRACKS, DISCOVERY_QUIZ_QUESTIONS } from '../data/demoPersona';
 import { useCareerDNA } from '../hooks/useCareerDNA';
@@ -66,6 +67,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
           </Button>
         }
       />
+      <AiDataNotice />
 
       {aiRun && (
         <Card className="p-5 sm:p-6">
@@ -200,6 +202,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={chosen}
                       onClick={() => handleSelectQuizOption(q.id, opt.id)}
                       className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
                         chosen

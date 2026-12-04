@@ -40,7 +40,7 @@ const QUICK_SKILLS: { name: string; category: SkillCategory }[] = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600';
+  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400';
 
 export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
   const { dna, completeOnboarding } = useCareerDNA();
@@ -212,7 +212,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-10 focus:outline-none sm:px-6">
         <div className="mb-8 flex gap-2">
           {[1, 2, 3].map((s) => (
             <div
@@ -245,10 +245,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-name" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Full Name
                   </label>
                   <input
+                    id="onb-name"
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -257,10 +258,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-institution" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Institution / College
                   </label>
                   <input
+                    id="onb-institution"
                     type="text"
                     value={institution}
                     onChange={(e) => setInstitution(e.target.value)}
@@ -269,10 +271,10 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-degree" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Degree
                   </label>
-                  <select value={degree} onChange={(e) => setDegree(e.target.value)} className={INPUT_CLASS}>
+                  <select id="onb-degree" value={degree} onChange={(e) => setDegree(e.target.value)} className={INPUT_CLASS}>
                     <option value="B.Tech">B.Tech</option>
                     <option value="B.E.">B.E.</option>
                     <option value="B.Sc">B.Sc</option>
@@ -282,10 +284,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-branch" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Branch / Specialization
                   </label>
                   <input
+                    id="onb-branch"
                     type="text"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
@@ -294,10 +297,10 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-year" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Year of Study
                   </label>
-                  <select value={year} onChange={(e) => setYear(e.target.value)} className={INPUT_CLASS}>
+                  <select id="onb-year" value={year} onChange={(e) => setYear(e.target.value)} className={INPUT_CLASS}>
                     <option value="First year">First year</option>
                     <option value="Second year">Second year</option>
                     <option value="Third year">Third year</option>
@@ -305,10 +308,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-cgpa" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Current CGPA (0–10)
                   </label>
                   <input
+                    id="onb-cgpa"
                     type="number"
                     min="0"
                     max="10"
@@ -326,10 +330,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label htmlFor="onb-email" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       Email
                     </label>
                     <input
+                      id="onb-email"
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -338,10 +343,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label htmlFor="onb-phone" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       Phone
                     </label>
                     <input
+                      id="onb-phone"
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
@@ -350,10 +356,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label htmlFor="onb-location" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       City / Location
                     </label>
                     <input
+                      id="onb-location"
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
@@ -362,10 +369,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label htmlFor="onb-github" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       GitHub Profile URL
                     </label>
                     <input
+                      id="onb-github"
                       type="url"
                       value={githubUrl}
                       onChange={(e) => setGithubUrl(e.target.value)}
@@ -374,10 +382,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label htmlFor="onb-linkedin" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       LinkedIn Profile URL
                     </label>
                     <input
+                      id="onb-linkedin"
                       type="url"
                       value={linkedinUrl}
                       onChange={(e) => setLinkedinUrl(e.target.value)}
@@ -402,9 +411,9 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
               </div>
 
               <div>
-                <label className="mb-2 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <div className="mb-2 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Areas of Interest
-                </label>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {INTEREST_OPTIONS.map((item) => {
                     const selected = interests.includes(item);
@@ -412,6 +421,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                       <button
                         key={item}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => toggleInterest(item)}
                         className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                           selected
@@ -427,9 +437,9 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
               </div>
 
               <div>
-                <label className="mb-2 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <div className="mb-2 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Target Engineering Track
-                </label>
+                </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {CAREER_TRACKS.map((track) => {
                     const active = targetTrackId === track.id;
@@ -437,6 +447,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                       <button
                         key={track.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setTargetTrackId(track.id)}
                         className={`rounded-xl border p-3.5 text-left transition-colors ${
                           active
@@ -461,10 +472,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-goal" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Primary Career Goal
                   </label>
                   <input
+                    id="onb-goal"
                     type="text"
                     value={primaryGoal}
                     onChange={(e) => setPrimaryGoal(e.target.value)}
@@ -473,13 +485,14 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-study-hours" className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     <span>Daily Study Capacity</span>
                     <span className="font-mono text-indigo-600 dark:text-indigo-400">
                       {dailyStudyHours}h/day ({dailyStudyHours * 5}h/wk)
                     </span>
                   </label>
                   <input
+                    id="onb-study-hours"
                     type="range"
                     min="0.5"
                     max="6"
@@ -490,10 +503,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-work-mode" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Work Mode Preference
                   </label>
                   <select
+                    id="onb-work-mode"
                     value={modePreference ?? 'flexible'}
                     onChange={(e) =>
                       setModePreference(e.target.value as PersonalDetails['modePreference'])
@@ -507,10 +521,11 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="onb-target-date" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Optional Target Date (for Roadmap Feasibility Check)
                   </label>
                   <input
+                    id="onb-target-date"
                     type="date"
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
@@ -542,6 +557,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     <button
                       key={sk.name}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => toggleQuickSkill(sk.name, sk.category)}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                         selected
@@ -558,6 +574,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
               <div className="flex gap-2">
                 <input
                   type="text"
+                  aria-label="Add another skill"
                   value={customSkillName}
                   onChange={(e) => setCustomSkillName(e.target.value)}
                   onKeyDown={(e) => {
@@ -593,6 +610,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                       <div className="flex items-center gap-3">
                         <input
                           type="range"
+                          aria-label={`${skill.name} self-reported proficiency percentage`}
                           min="10"
                           max="95"
                           step="5"

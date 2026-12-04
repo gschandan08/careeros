@@ -7,9 +7,9 @@ import {
   Pencil,
   Plus,
   Trash2,
-  X,
 } from 'lucide-react';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
+import { ModalDialog } from '../components/ui/ModalDialog';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import type {
   ProjectComplexity,
@@ -20,7 +20,7 @@ import type {
 import { getSuggestedProjectIdeas } from '../utils/careerCalculations';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600';
+  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400';
 
 export function ProjectsPage() {
   const { dna, targetTrack, addProject, updateProject, deleteProject } = useCareerDNA();
@@ -239,7 +239,7 @@ export function ProjectsPage() {
                     </Badge>
                   ))}
                 </div>
-                <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+                <span className="font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
                   {project.updatedAt}
                 </span>
               </div>
@@ -306,50 +306,47 @@ export function ProjectsPage() {
       )}
 
       {/* Add / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-[1px]">
-          <Card className="w-full max-w-lg p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
-              <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-                {editingId ? 'Edit Project' : 'Add Project to Career DNA'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <ModalDialog
+        open={modalOpen}
+        title={editingId ? 'Edit Project' : 'Add Project to Career DNA'}
+        onClose={() => setModalOpen(false)}
+      >
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5" noValidate>
+          {formError && (
+            <div
+              id="project-form-error"
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+            >
+              {formError}
             </div>
+          )}
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-              {formError && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-                  {formError}
-                </div>
-              )}
+          <label className="block space-y-1 text-xs">
+            <span className="font-medium text-zinc-700 dark:text-zinc-300">Project Title *</span>
+            <input
+              type="text"
+              value={title}
+              aria-invalid={Boolean(formError && !title.trim())}
+              aria-describedby={formError && !title.trim() ? 'project-form-error' : undefined}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Campus Placement Prep REST API"
+              className={INPUT_CLASS}
+            />
+          </label>
 
-              <label className="block space-y-1 text-xs">
-                <span className="font-medium text-zinc-700 dark:text-zinc-300">Project Title *</span>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Campus Placement Prep REST API"
-                  className={INPUT_CLASS}
-                />
-              </label>
-
-              <label className="block space-y-1 text-xs">
-                <span className="font-medium text-zinc-700 dark:text-zinc-300">Description *</span>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What problem does it solve and how is it engineered?"
-                  className={INPUT_CLASS}
-                />
-              </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-medium text-zinc-700 dark:text-zinc-300">Description *</span>
+            <textarea
+              rows={3}
+              value={description}
+              aria-invalid={Boolean(formError && !description.trim())}
+              aria-describedby={formError && !description.trim() ? 'project-form-error' : undefined}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What problem does it solve and how is it engineered?"
+              className={INPUT_CLASS}
+            />
+          </label>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="space-y-1 text-xs">
@@ -435,18 +432,16 @@ export function ProjectsPage() {
                 />
               </label>
 
-              <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setModalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm">
-                  {editingId ? 'Save Changes' : 'Create Project'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-      )}
+          <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              {editingId ? 'Save Changes' : 'Create Project'}
+            </Button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

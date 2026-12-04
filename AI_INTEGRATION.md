@@ -1,43 +1,47 @@
 # CareerOS AI provider integration
 
-CareerOS calls its five validated JSON engines through `server/index.mjs`. The browser never receives the provider credential. CareerDNA contact fields remain stripped before requests, every completion is semantically validated in the client, invalid completions receive one repair attempt, and the deterministic local fallback remains available whenever provider calls fail.
+CareerOS routes its five validated JSON engines through the server-only provider adapter. The browser never receives a provider key. Profile contact identifiers are removed from the normalized Career DNA snapshot, while selected academic/profile fields and action-specific prompt context may be sent to the provider. The UI discloses this before AI actions; provider data-retention rules still apply. Every result is semantically validated in the client, invalid results receive one repair attempt, and deterministic fallbacks keep the product usable when a provider is unavailable.
 
-## Default provider and model
+## Providers
 
-The proxy uses the OpenAI Chat Completions-compatible API. By default, it targets `https://api.openai.com/v1` and selects `gpt-6-luna`, an efficient option for repeated, focused engine tasks. You can select a different API-compatible provider, model, endpoint, and reasoning effort using server environment variables; all five engine schemas and client-side validators remain unchanged.
+The adapter supports OpenAI-compatible Chat Completions endpoints using strict JSON Schema output. OpenAI is the default (`https://api.openai.com/v1`, model `gpt-6-luna`). OpenAI's current [GPT-6 Luna model page](https://developers.openai.com/api/docs/models/gpt-6-luna) lists support for Chat Completions, structured outputs, and low reasoning effort. This verifies documented capability, not that a particular key has model access, quota, or a successful live request. Check model access in the provider account before deployment; see also the [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/).
 
-GPT-5 nano is no longer a good default because OpenAI's [current model documentation](https://developers.openai.com/api/docs/models/gpt-5-nano) marks it deprecated and points new cost-sensitive workloads to [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna). GPT-6 Luna's published rate is $0.10 per million input tokens and $0.50 per million output tokens before any applicable credits, taxes, or provider changes.
+Groq is also supported with `openai/gpt-oss-20b`. Groq documents that this model supports strict JSON Schema output, `reasoning_effort: low`, and `max_completion_tokens`. Groq's strict mode supports a JSON Schema subset, so the adapter omits `maxItems` annotations from Groq request schemas; CareerOS still enforces array-size limits in its application-level semantic validation. Groq does not support the Chat Completions `store` parameter, so the provider adapter omits it when the endpoint host is `api.groq.com`. See [GPT-OSS 20B](https://console.groq.com/docs/model/openai/gpt-oss-20b), [structured outputs](https://console.groq.com/docs/structured-outputs), and the [Chat Completions API reference](https://console.groq.com/docs/api-reference).
 
-For scale only, if an action averaged 2,500 input tokens and 1,000 output tokens, the listed rates imply roughly **$0.075 for 100 actions** and **$0.75 for 1,000 actions**. Those are illustrative token assumptions, not a quote; actual CareerOS requests vary, and a rare invalid-output repair can trigger a second call. Confirm live pricing in your account before use.
+Groq's published free-plan table for GPT-OSS 20B lists 30 requests/minute, 1,000 requests/day, 8,000 tokens/minute, and 200,000 tokens/day. These are provider-side caps, not a guarantee of continuous availability; check the current limits on your own account. A rate-limit response and exhausted quota are distinct: CareerOS now reports a safe quota-specific message when the provider identifies `insufficient_quota` or a recognized billing/quota code. See [Groq rate limits](https://console.groq.com/docs/rate-limits).
 
-## Configure locally
+## Configure locally or on Render
 
-1. Copy `.env.example` to `.env` and add your API key to `OPENAI_API_KEY`.
-2. Keep `.env` private. Never use a `VITE_` prefix, paste the key into browser code, or commit a populated `.env`.
-3. Run `npm run server` and `npm run dev` in separate terminals. Vite forwards `/api/careeros/*` to the backend at `127.0.0.1:8787`.
-4. Check `http://127.0.0.1:8787/health`. It reports whether a provider is configured, the provider category, selected model, and supported engine IDs without exposing the key.
-5. If no provider credential is present, CareerOS AI modules continue to work with deterministic fallbacks.
-
-Example server configuration:
+For OpenAI, use:
 
 ```dotenv
 OPENAI_API_KEY=your_server_side_key
 OPENAI_MODEL=gpt-6-luna
 OPENAI_BASE_URL=https://api.openai.com/v1
 AI_REASONING_EFFORT=low
-PORT=8787
 ```
 
-The server also accepts the generic aliases `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL`. To use an OpenAI-compatible provider, set its HTTPS base URL and provider-supported model ID. Compatibility is not guaranteed for providers that do not support Chat Completions `response_format: json_schema`, `max_completion_tokens`, or `reasoning_effort`; use `AI_REASONING_EFFORT=none` if the selected model does not accept the effort parameter.
+For Groq, use the generic aliases:
 
-## Keep usage bounded
+```dotenv
+AI_API_KEY=your_groq_key
+AI_MODEL=openai/gpt-oss-20b
+AI_BASE_URL=https://api.groq.com/openai/v1
+AI_REASONING_EFFORT=low
+```
 
-The proxy limits each client to 30 requests per minute and assigns an engine-specific maximum completion-token budget. The client makes provider calls only when a student explicitly runs an AI action or submits a Career Agent message; normal screen navigation and local calculations do not call the provider. For production, also set a monthly project spend cap and monitor usage in your provider account. Rate limits are not a substitute for spending limits.
+Set credentials only in a private local `.env` or the Render service's Environment settings. Never add a `VITE_` prefix, commit the populated file, or paste keys into chat. On Render, the local `.env` file does not transfer; enter the variables on the service and redeploy. Render provides `PORT` automatically.
 
-OpenAI API billing is separate from most ChatGPT subscriptions. OpenAI's [current documentation](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions) describes API-credit benefits for some eligible ChatGPT Pro and Business plans, but a user must claim/activate the benefit for the linked API organization; Plus does not qualify under that offer. Check the billing page for your account before relying on credits, and review credit expiry and usage limits. See the official [rate-limit guide](https://developers.openai.com/api/docs/guides/rate-limits) for account and model quotas.
+For local development, copy `.env.example` to `.env`, set the chosen server-side key, then run `npm run server` and `npm run dev` in separate terminals. The backend health endpoint reports configuration status, provider name, model, and engine IDs without returning the key. Health `configured: true` only means non-empty configuration is present; it does not validate the key, account balance, model permission, or live request path.
 
-## Verification and deployment
+## Usage controls and failure handling
 
-`npm test` includes mock-provider tests for request construction, strict JSON Schema mode, output parsing, rate-limit handling, malformed responses, and unconfigured fallbacks. These tests do not spend API credits and do not verify an actual live account key. To verify a real model call, configure your own server-side key and run one explicit engine action; confirm the model label and usage in the provider dashboard.
+The proxy limits each client to 30 requests/minute in process memory and applies engine-specific maximum completion-token budgets. A user-triggered action or chat message is what makes a provider call; screen navigation and local calculations do not. For public deployment, configure provider spend/quota controls and plan for shared rate limiting, authentication, monitoring, and abuse protection. A per-process rate limiter is not a production-wide quota control for multiple server instances.
 
-`npm run build` produces the frontend bundle, while `npm start` serves `dist/` and the proxy on `PORT` (default 8787). The repository's Dockerfile can be deployed to Cloud Run with the credential configured as a server-side secret. Before public production use, add authentication, durable rate limiting, monitoring, abuse controls, and privacy review appropriate for the deployment.
+Provider errors are mapped to safe messages; raw provider response bodies are not returned to the browser. The Career Agent displays whether its answer came from the provider or the local fallback, including actionable configuration, quota, or rate-limit details where available. Do not treat fallback output as evidence that a live API call succeeded.
+
+## Verification
+
+`npm test` runs deterministic engine/validator tests, provider request/error tests, and HTTP integration tests against a local mock OpenAI-compatible server. These tests make no external API calls and consume no provider credits. `npm run build` verifies the production bundle. `npm run test:e2e` runs the production app in Chromium, checks the demo-to-agent journey and offline fallback, and runs axe-core WCAG A/AA checks on representative screens. GitHub Actions runs audit, lint, unit/integration tests, build, and browser/accessibility tests on pushes and pull requests to `main`.
+
+These checks prove the tested local behaviors and provider request compatibility, not that an account key has quota or that an external provider is currently available. To validate a real integration, configure your own active key and explicitly run one AI action. Confirm the result is marked `AI Verified` and check that provider's usage dashboard. No live provider request is part of CI.

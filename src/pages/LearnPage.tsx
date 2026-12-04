@@ -9,6 +9,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { analyzeSkillGaps } from '../services/ai/engines';
@@ -16,7 +17,7 @@ import type { EngineRun, SkillGapResult } from '../services/ai/types';
 import type { LearningStatus, SkillCategory } from '../types/career';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600';
+  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400';
 
 export function LearnPage() {
   const { dna, targetTrack, readiness, upsertSkill, removeSkill, updateLearningModule } =
@@ -76,6 +77,7 @@ export function LearnPage() {
           </Button>
         }
       />
+      <AiDataNotice />
 
       {showGapResult && gapResult && (
         <Card className="p-5 sm:p-6">
@@ -215,12 +217,14 @@ export function LearnPage() {
         <form onSubmit={handleAddSkill} className="mt-4 grid gap-2 sm:grid-cols-12">
           <input
             type="text"
+            aria-label="New skill name"
             value={newSkillName}
             onChange={(e) => setNewSkillName(e.target.value)}
             placeholder="Add a skill (e.g., FastAPI, PostgreSQL, Docker)"
             className={`${INPUT_CLASS} sm:col-span-5`}
           />
           <select
+            aria-label="New skill category"
             value={newSkillCategory}
             onChange={(e) => setNewSkillCategory(e.target.value as SkillCategory)}
             className={`${INPUT_CLASS} sm:col-span-3`}
@@ -235,6 +239,7 @@ export function LearnPage() {
           <div className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 dark:border-zinc-800 dark:bg-zinc-950 sm:col-span-2">
             <input
               type="range"
+              aria-label="New skill proficiency percentage"
               min={10}
               max={100}
               step={5}
@@ -293,6 +298,7 @@ export function LearnPage() {
               <div className="flex items-center gap-3">
                 <input
                   type="range"
+                  aria-label={`${skill.name} proficiency percentage`}
                   min={5}
                   max={100}
                   step={5}

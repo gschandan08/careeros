@@ -368,6 +368,7 @@ describe('local storage sanitization & core calculations', () => {
       ],
       agentMessages: [
         { id: 'legacy-message', sender: 'agent', content: 'Legacy saved response', timestamp: 'Saved', source: 'gemini' },
+        { id: 'fallback-message', sender: 'agent', content: 'Local result', timestamp: 'Saved', source: 'fallback', fallbackReason: 'AI provider quota is exhausted.' },
       ],
     };
     const sanitized = sanitizeCareerDNA(raw);
@@ -376,6 +377,8 @@ describe('local storage sanitization & core calculations', () => {
     expect(sanitized.customOpportunities?.length).toBe(1);
     expect(sanitized.customOpportunities?.[0].isDemoSample).toBe(false);
     expect(sanitized.agentMessages?.[0]?.source).toBe('ai');
+    expect(sanitized.agentMessages?.[1]?.source).toBe('fallback');
+    expect(sanitized.agentMessages?.[1]?.fallbackReason).toBe('AI provider quota is exhausted.');
 
     const validImport = validateImportedCareerDNA(JSON.parse(JSON.stringify(sanitized)));
     expect(validImport.ok).toBe(true);

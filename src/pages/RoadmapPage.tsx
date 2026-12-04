@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { analyzeSkillGaps, architectRoadmap } from '../services/ai/engines';
@@ -35,7 +36,7 @@ const NEXT_STATUS: Record<MilestoneStatus, MilestoneStatus> = {
 };
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600';
+  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400';
 
 export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
   const {
@@ -139,17 +140,19 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
           </div>
         }
       />
+      <AiDataNotice />
 
       <Card className="p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="roadmap-study-hours" className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
               <span>Daily Study Budget</span>
               <span className="font-mono text-indigo-600 dark:text-indigo-400">
                 {dna.dailyStudyHours}h/day ({dna.dailyStudyHours * 5}h/wk)
               </span>
             </label>
             <input
+              id="roadmap-study-hours"
               type="range"
               min="0.5"
               max="6"
@@ -161,11 +164,12 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
           </div>
 
           <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="roadmap-target-date" className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
               <Calendar className="h-3.5 w-3.5 text-zinc-400" />
               Target Date (Optional)
             </label>
             <input
+              id="roadmap-target-date"
               type="date"
               value={dna.personalDetails?.targetDate ?? ''}
               onChange={(e) =>
@@ -197,10 +201,11 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="milestone-title" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Milestone Title
                 </label>
                 <input
+                  id="milestone-title"
                   type="text"
                   required
                   value={newTitle}
@@ -210,10 +215,11 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="milestone-phase" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Phase
                 </label>
                 <select
+                  id="milestone-phase"
                   value={newPhase}
                   onChange={(e) => setNewPhase(e.target.value as MilestonePhase)}
                   className={INPUT_CLASS}
@@ -227,10 +233,11 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="milestone-hours" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Est. Hours
                   </label>
                   <input
+                    id="milestone-hours"
                     type="number"
                     min="1"
                     max="200"
@@ -240,10 +247,11 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="milestone-week" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Week Label
                   </label>
                   <input
+                    id="milestone-week"
                     type="text"
                     value={newWeek}
                     onChange={(e) => setNewWeek(e.target.value)}
@@ -253,10 +261,11 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
                 </div>
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="milestone-desc" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Completion Check / Description
                 </label>
                 <input
+                  id="milestone-desc"
                   type="text"
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
@@ -396,6 +405,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
           <button
             key={status}
             type="button"
+            aria-pressed={filterStatus === status}
             onClick={() => setFilterStatus(status)}
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
               filterStatus === status

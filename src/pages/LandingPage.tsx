@@ -152,12 +152,13 @@ export function LandingPage({
               01 · Private Local Persistence
             </div>
             <h2 className="mt-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-              Your personal details stay on your device
+              Your Career DNA is local-first
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Contact info, links, academic history, tracked applications, and chat notes persist in
-              localStorage with JSON backup/restore. Personal contact fields are stripped before any
-              AI call.
+              Your profile and chat history are saved in this browser. When you run an AI action,
+              selected Career DNA fields and prompt text are sent to the configured provider. Contact
+              details and social or portfolio links are excluded from the profile snapshot; provider
+              retention follows its own policy.
             </p>
           </Card>
 

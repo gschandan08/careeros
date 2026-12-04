@@ -8,6 +8,7 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
+import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { askCareerAgent } from '../services/ai/engines';
@@ -47,7 +48,11 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
         ];
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    bottomRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   }, [messages.length, loading]);
 
   const sendPrompt = async (promptText: string) => {
@@ -81,6 +86,9 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
         content: run.data.answer,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         source: run.source,
+        fallbackReason: run.source === 'fallback'
+          ? run.message?.replace(/^AI unavailable; showing a deterministic fallback\.\s*/i, '')
+          : undefined,
         intent: run.data.intent,
         confidence: run.data.confidence,
         evidenceRefs: run.data.evidence_refs,
@@ -123,9 +131,17 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
           </Button>
         )}
       </div>
+      <AiDataNotice />
 
       <Card className="flex flex-1 flex-col overflow-hidden">
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions text"
+          aria-label="AI Career Agent conversation"
+          tabIndex={0}
+          className="flex-1 space-y-4 overflow-y-auto p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 sm:p-5"
+        >
           {messages.map((msg) => {
             const isAgent = msg.sender === 'agent';
             const activeFlags = (msg.safetyFlags ?? []).filter((f) => f !== 'none');
@@ -149,6 +165,15 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
                   }`}
                 >
                   <div className="whitespace-pre-line">{msg.content}</div>
+
+                  {isAgent && msg.fallbackReason && (
+                    <p
+                      role="status"
+                      className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                    >
+                      AI unavailable; showing the local fallback. {msg.fallbackReason}
+                    </p>
+                  )}
 
                   {isAgent && activeFlags.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
@@ -221,7 +246,7 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
           })}
 
           {loading && (
-            <div className="flex items-center gap-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <div role="status" aria-live="polite" className="flex items-center gap-2.5 text-xs text-zinc-500 dark:text-zinc-400">
               <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
               <span>Consulting Career Agent against your Career DNA…</span>
             </div>
@@ -246,11 +271,14 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
 
           <form onSubmit={handleSubmit} className="flex gap-2">
             <input
+              id="career-agent-prompt"
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about skill gaps, weekly schedule, project ideas, or eligibility…"
-              className="flex-1 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+              aria-label="Message for the AI Career Agent"
+              aria-describedby="ai-data-use-notice"
+              placeholder="Ask about skill gaps, weekly study schedule, project ideas, or eligibility…"
+              className="flex-1 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-400"
             />
             <Button type="submit" size="md" disabled={loading || !input.trim()}>
               <Send className="h-3.5 w-3.5" />

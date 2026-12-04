@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { CareerDNAProvider } from './context/CareerDNAContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -27,6 +27,27 @@ const VALID_ROUTES: AppRoute[] = [
   'agent',
 ];
 
+const ROUTE_TITLES: Record<AppRoute, string> = {
+  landing: 'CareerOS — AI Career Operating System',
+  onboarding: 'Onboarding — CareerOS',
+  dashboard: 'Overview — CareerOS',
+  discover: 'Career Discovery — CareerOS',
+  roadmap: 'Adaptive Roadmap — CareerOS',
+  learn: 'Learn & Skill Gaps — CareerOS',
+  projects: 'Projects & Proof — CareerOS',
+  opportunities: 'Opportunities — CareerOS',
+  profile: 'Profile & Career DNA — CareerOS',
+  agent: 'AI Career Agent — CareerOS',
+};
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 function getInitialRoute(): AppRoute {
   const hash = window.location.hash.replace('#', '') as AppRoute;
   if (VALID_ROUTES.includes(hash)) {
@@ -37,17 +58,29 @@ function getInitialRoute(): AppRoute {
 
 function CareerOSRouter() {
   const [route, setRoute] = useState<AppRoute>(getInitialRoute);
+  const hasNavigatedRef = useRef(false);
 
   const navigate = (next: AppRoute) => {
+    hasNavigatedRef.current = true;
     setRoute(next);
     window.location.hash = next;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
+
+  useEffect(() => {
+    document.title = ROUTE_TITLES[route];
+    if (!hasNavigatedRef.current) return;
+    const mainRegion = document.getElementById('main-content') ?? document.querySelector('main');
+    if (mainRegion instanceof HTMLElement) {
+      mainRegion.focus({ preventScroll: true });
+    }
+  }, [route]);
 
   useEffect(() => {
     const onHashChange = () => {
       const hash = window.location.hash.replace('#', '') as AppRoute;
       if (VALID_ROUTES.includes(hash)) {
+        hasNavigatedRef.current = true;
         setRoute(hash);
       }
     };

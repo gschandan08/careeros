@@ -1,35 +1,52 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ARJUN_DEMO_PERSONA,
-  CAREER_TRACKS,
-  createBlankCareerDNA,
-  DEFAULT_LEARNING_MODULES,
-  getMilestonesForTrack,
-} from '../data/demoPersona';
+import { createBlankCareerDNA } from '../data/demoPersona';
 import { CareerDNAContext } from '../hooks/useCareerDNA';
 import type {
   AchievementItem,
   ActivityLogItem,
   AgentMessage,
-  ApplicationStatus,
   AppRoute,
   CareerDNA,
-  LearningStatus,
   MilestoneStatus,
   OpportunityItem,
-  PersonalDetails,
   ProjectItem,
   RoadmapMilestone,
-  SkillCategory,
-  SkillItem,
 } from '../types/career';
 import {
   computeCareerReadiness,
   computeOpportunityMatches,
   computeTrackSuitabilities,
   getTargetTrack,
-  levelFromProficiency,
 } from '../utils/careerCalculations';
+import {
+  applyAchievementAddition,
+  applyAchievementDeletion,
+  applyAgentMessagesSave,
+  applyApplicationStatusUpdate,
+  applyBasicProfileUpdate,
+  applyCustomOpportunityAddition,
+  applyCustomOpportunityDeletion,
+  applyInterviewCheckToggle,
+  applyLearningModuleUpdate,
+  applyMilestoneAddition,
+  applyMilestoneDeletion,
+  applyMilestoneStatusChange,
+  applyOnboardingTransition,
+  applyProjectAddition,
+  applyProjectDeletion,
+  applyProjectUpdate,
+  applyQuizAnswers,
+  applySavedOpportunityToggle,
+  applySkillRemoval,
+  applySkillUpsert,
+  applyTargetTrackSelection,
+  createDemoPersonaClone,
+  type ApplicationStatusUpdate,
+  type BasicProfileUpdate,
+  type LearningModuleUpdate,
+  type OnboardingPayload,
+  type SkillUpsertPayload,
+} from '../utils/careerDnaTransitions';
 import {
   clearCareerDNAStorage,
   loadCareerDNA,
@@ -43,54 +60,22 @@ export interface CareerDNAContextValue {
   readiness: ReturnType<typeof computeCareerReadiness>;
   trackSuitabilities: ReturnType<typeof computeTrackSuitabilities>;
   opportunityMatches: ReturnType<typeof computeOpportunityMatches>;
-  completeOnboarding: (payload: {
-    name: string;
-    degree: string;
-    branch: string;
-    year: string;
-    cgpa: number;
-    institution: string;
-    personalDetails?: Partial<PersonalDetails>;
-    interests: string[];
-    primaryGoal: string;
-    targetTrackId: string;
-    dailyStudyHours: number;
-    skills: SkillItem[];
-  }) => void;
-  updateBasicProfile: (updates: {
-    name?: string;
-    primaryGoal?: string;
-    dailyStudyHours?: number;
-    interests?: string[];
-    academic?: Partial<CareerDNA['academic']>;
-    personalDetails?: Partial<PersonalDetails>;
-  }) => void;
+  completeOnboarding: (payload: OnboardingPayload) => void;
+  updateBasicProfile: (updates: BasicProfileUpdate) => void;
   selectTargetTrack: (trackId: string, updateGoalToo?: boolean) => void;
-  upsertSkill: (skill: {
-    id?: string;
-    name: string;
-    category: SkillCategory;
-    proficiency: number;
-    notes?: string;
-  }) => void;
+  upsertSkill: (skill: SkillUpsertPayload) => void;
   removeSkill: (skillId: string) => void;
   setMilestoneStatus: (milestoneId: string, status: MilestoneStatus) => void;
   addMilestone: (milestone: Omit<RoadmapMilestone, 'id' | 'status'>) => void;
   deleteMilestone: (milestoneId: string) => void;
-  updateLearningModule: (
-    moduleId: string,
-    updates: { status?: LearningStatus; completedHours?: number }
-  ) => void;
+  updateLearningModule: (moduleId: string, updates: LearningModuleUpdate) => void;
   addProject: (project: Omit<ProjectItem, 'id' | 'updatedAt'>) => void;
   updateProject: (projectId: string, updates: Partial<Omit<ProjectItem, 'id'>>) => void;
   deleteProject: (projectId: string) => void;
   addAchievement: (achievement: Omit<AchievementItem, 'id'>) => void;
   deleteAchievement: (achievementId: string) => void;
   toggleSavedOpportunity: (opportunityId: string) => void;
-  updateApplicationStatus: (
-    opportunityId: string,
-    updates: { status: ApplicationStatus; deadline?: string; notes?: string }
-  ) => void;
+  updateApplicationStatus: (opportunityId: string, updates: ApplicationStatusUpdate) => void;
   addCustomOpportunity: (opportunity: Omit<OpportunityItem, 'id' | 'isDemoSample'>) => void;
   deleteCustomOpportunity: (opportunityId: string) => void;
   saveAgentMessages: (messages: AgentMessage[]) => void;
@@ -139,76 +124,9 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   );
 
   const completeOnboarding = useCallback(
-    (payload: {
-      name: string;
-      degree: string;
-      branch: string;
-      year: string;
-      cgpa: number;
-      institution: string;
-      personalDetails?: Partial<PersonalDetails>;
-      interests: string[];
-      primaryGoal: string;
-      targetTrackId: string;
-      dailyStudyHours: number;
-      skills: SkillItem[];
-    }) => {
+    (payload: OnboardingPayload) => {
       mutateDNA(
-        (prev) => {
-          const wasDemo = prev.isDemoPersona;
-          const trackChanged = prev.targetTrackId !== payload.targetTrackId;
-          const shouldRegenerateRoadmap =
-            wasDemo || trackChanged || prev.milestones.length === 0;
-
-          const nextMilestones = shouldRegenerateRoadmap
-            ? [
-                ...getMilestonesForTrack(payload.targetTrackId),
-                ...(wasDemo ? [] : prev.milestones.filter((m) => m.isCustom)),
-              ]
-            : prev.milestones;
-
-          const nextLearningModules = wasDemo
-            ? DEFAULT_LEARNING_MODULES.map((lm) => ({
-                ...lm,
-                topics: [...lm.topics],
-                completedHours: 0,
-                status: 'Not Started' as const,
-              }))
-            : prev.learningModules.length > 0
-              ? prev.learningModules
-              : DEFAULT_LEARNING_MODULES.map((lm) => ({ ...lm, topics: [...lm.topics] }));
-
-          return {
-            ...prev,
-            isDemoPersona: false,
-            onboardingCompleted: true,
-            name: payload.name.trim(),
-            academic: {
-              degree: payload.degree,
-              branch: payload.branch,
-              year: payload.year,
-              cgpa: payload.cgpa,
-              institution: payload.institution.trim() || '',
-            },
-            personalDetails: {
-              ...(wasDemo ? {} : prev.personalDetails),
-              ...payload.personalDetails,
-            },
-            interests: payload.interests,
-            primaryGoal: payload.primaryGoal.trim(),
-            targetTrackId: payload.targetTrackId,
-            dailyStudyHours: payload.dailyStudyHours,
-            skills: payload.skills,
-            projects: wasDemo ? [] : prev.projects,
-            achievements: wasDemo ? [] : prev.achievements,
-            savedOpportunityIds: wasDemo ? [] : prev.savedOpportunityIds,
-            customOpportunities: wasDemo ? [] : prev.customOpportunities ?? [],
-            applicationTracker: wasDemo ? {} : prev.applicationTracker ?? {},
-            agentMessages: wasDemo ? [] : prev.agentMessages ?? [],
-            milestones: nextMilestones,
-            learningModules: nextLearningModules,
-          };
-        },
+        (prev) => applyOnboardingTransition(prev, payload),
         `Initialized Career DNA profile for ${payload.name.trim()}`,
         'onboarding'
       );
@@ -217,28 +135,9 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateBasicProfile = useCallback(
-    (updates: {
-      name?: string;
-      primaryGoal?: string;
-      dailyStudyHours?: number;
-      interests?: string[];
-      academic?: Partial<CareerDNA['academic']>;
-      personalDetails?: Partial<PersonalDetails>;
-    }) => {
+    (updates: BasicProfileUpdate) => {
       mutateDNA(
-        (prev) => ({
-          ...prev,
-          isDemoPersona: false,
-          name: updates.name !== undefined ? updates.name : prev.name,
-          primaryGoal: updates.primaryGoal !== undefined ? updates.primaryGoal : prev.primaryGoal,
-          dailyStudyHours:
-            updates.dailyStudyHours !== undefined ? updates.dailyStudyHours : prev.dailyStudyHours,
-          interests: updates.interests !== undefined ? updates.interests : prev.interests,
-          academic: updates.academic ? { ...prev.academic, ...updates.academic } : prev.academic,
-          personalDetails: updates.personalDetails
-            ? { ...(prev.personalDetails ?? {}), ...updates.personalDetails }
-            : prev.personalDetails,
-        }),
+        (prev) => applyBasicProfileUpdate(prev, updates),
         'Updated Career DNA personal details',
         'profile'
       );
@@ -246,128 +145,79 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
     [mutateDNA]
   );
 
-  const selectTargetTrack = useCallback(
-    (trackId: string, updateGoalToo = false) => {
-      const track = CAREER_TRACKS.find((t) => t.id === trackId);
-      if (!track) return;
-      mutateDNA(
-        (prev) => {
-          const trackChanged = prev.targetTrackId !== track.id;
-          const nextMilestones = trackChanged
-            ? [
-                ...getMilestonesForTrack(track.id),
-                ...prev.milestones.filter((m) => m.isCustom),
-              ]
-            : prev.milestones;
+  const selectTargetTrack = useCallback((trackId: string, updateGoalToo = false) => {
+    setDna((prev) => {
+      const outcome = applyTargetTrackSelection(prev, trackId, updateGoalToo);
+      if (!outcome) return prev;
+      return {
+        ...outcome.next,
+        activities: [
+          makeActivity(`Aligned Career DNA target track to ${outcome.trackTitle}`, 'discover'),
+          ...outcome.next.activities,
+        ].slice(0, 20),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
 
-          return {
-            ...prev,
-            targetTrackId: track.id,
-            primaryGoal: updateGoalToo
-              ? `Secure a ${track.title.toLowerCase()} internship`
-              : prev.primaryGoal,
-            milestones: nextMilestones,
-          };
-        },
-        `Aligned Career DNA target track to ${track.title}`,
-        'discover'
-      );
-    },
-    [mutateDNA]
-  );
-
-  const upsertSkill = useCallback(
-    (skill: {
-      id?: string;
-      name: string;
-      category: SkillCategory;
-      proficiency: number;
-      notes?: string;
-    }) => {
-      const clamped = Math.max(5, Math.min(100, Math.round(skill.proficiency)));
-      const level = levelFromProficiency(clamped);
-      mutateDNA(
-        (prev) => {
-          const existingIdx = prev.skills.findIndex(
-            (s) =>
-              (skill.id && s.id === skill.id) ||
-              s.name.toLowerCase() === skill.name.trim().toLowerCase()
-          );
-          if (existingIdx >= 0) {
-            const nextSkills = [...prev.skills];
-            nextSkills[existingIdx] = {
-              ...nextSkills[existingIdx],
-              name: skill.name.trim(),
-              category: skill.category,
-              proficiency: clamped,
-              level,
-              notes: skill.notes ?? nextSkills[existingIdx].notes,
-            };
-            return { ...prev, skills: nextSkills };
-          }
-          const created: SkillItem = {
-            id: `sk-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-            name: skill.name.trim(),
-            category: skill.category,
-            proficiency: clamped,
-            level,
-            notes: skill.notes,
-          };
-          return { ...prev, skills: [...prev.skills, created] };
-        },
-        `Updated skill: ${skill.name.trim()} (${clamped}% · ${level})`,
-        'learn'
-      );
-    },
-    [mutateDNA]
-  );
+  const upsertSkill = useCallback((skill: SkillUpsertPayload) => {
+    setDna((prev) => {
+      const { next, clamped, level, trimmedName } = applySkillUpsert(prev, skill);
+      return {
+        ...next,
+        activities: [
+          makeActivity(`Updated skill: ${trimmedName} (${clamped}% · ${level})`, 'learn'),
+          ...next.activities,
+        ].slice(0, 20),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
 
   const removeSkill = useCallback(
     (skillId: string) => {
-      const target = dna.skills.find((s) => s.id === skillId);
-      mutateDNA(
-        (prev) => ({
-          ...prev,
-          skills: prev.skills.filter((s) => s.id !== skillId),
-        }),
-        target ? `Removed skill ${target.name} from Career DNA` : undefined,
-        'learn'
-      );
+      setDna((prev) => {
+        const target = prev.skills.find((s) => s.id === skillId);
+        const next = applySkillRemoval(prev, skillId);
+        return {
+          ...next,
+          activities: target
+            ? [
+                makeActivity(`Removed skill ${target.name} from Career DNA`, 'learn'),
+                ...next.activities,
+              ].slice(0, 20)
+            : next.activities,
+          updatedAt: new Date().toISOString(),
+        };
+      });
     },
-    [dna.skills, mutateDNA]
+    []
   );
 
-  const setMilestoneStatus = useCallback(
-    (milestoneId: string, status: MilestoneStatus) => {
-      const target = dna.milestones.find((m) => m.id === milestoneId);
-      mutateDNA(
-        (prev) => ({
-          ...prev,
-          milestones: prev.milestones.map((m) => (m.id === milestoneId ? { ...m, status } : m)),
-        }),
-        target ? `Marked milestone "${target.title}" as ${status.replace('_', ' ')}` : undefined,
-        'roadmap'
-      );
-    },
-    [dna.milestones, mutateDNA]
-  );
+  const setMilestoneStatus = useCallback((milestoneId: string, status: MilestoneStatus) => {
+    setDna((prev) => {
+      const target = prev.milestones.find((m) => m.id === milestoneId);
+      const next = applyMilestoneStatusChange(prev, milestoneId, status);
+      return {
+        ...next,
+        activities: target
+          ? [
+              makeActivity(
+                `Marked milestone "${target.title}" as ${status.replace('_', ' ')}`,
+                'roadmap'
+              ),
+              ...next.activities,
+            ].slice(0, 20)
+          : next.activities,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
 
   const addMilestone = useCallback(
     (milestone: Omit<RoadmapMilestone, 'id' | 'status'>) => {
       mutateDNA(
-        (prev) => {
-          const created: RoadmapMilestone = {
-            ...milestone,
-            id: `ms-custom-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-            status: 'pending',
-            trackId: prev.targetTrackId,
-            isCustom: true,
-          };
-          return {
-            ...prev,
-            milestones: [...prev.milestones, created],
-          };
-        },
+        (prev) => applyMilestoneAddition(prev, milestone),
         `Added roadmap milestone: ${milestone.title}`,
         'roadmap'
       );
@@ -375,62 +225,50 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
     [mutateDNA]
   );
 
-  const deleteMilestone = useCallback(
-    (milestoneId: string) => {
-      const target = dna.milestones.find((m) => m.id === milestoneId);
-      mutateDNA(
-        (prev) => ({
-          ...prev,
-          milestones: prev.milestones.filter((m) => m.id !== milestoneId),
-        }),
-        target ? `Removed milestone "${target.title}"` : undefined,
-        'roadmap'
-      );
-    },
-    [dna.milestones, mutateDNA]
-  );
+  const deleteMilestone = useCallback((milestoneId: string) => {
+    setDna((prev) => {
+      const target = prev.milestones.find((m) => m.id === milestoneId);
+      const next = applyMilestoneDeletion(prev, milestoneId);
+      return {
+        ...next,
+        activities: target
+          ? [makeActivity(`Removed milestone "${target.title}"`, 'roadmap'), ...next.activities].slice(
+              0,
+              20
+            )
+          : next.activities,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
 
   const updateLearningModule = useCallback(
-    (moduleId: string, updates: { status?: LearningStatus; completedHours?: number }) => {
-      const target = dna.learningModules.find((lm) => lm.id === moduleId);
-      mutateDNA(
-        (prev) => ({
-          ...prev,
-          learningModules: prev.learningModules.map((lm) => {
-            if (lm.id !== moduleId) return lm;
-            const nextStatus = updates.status ?? lm.status;
-            const nextHours =
-              updates.completedHours !== undefined
-                ? Math.max(0, Math.min(lm.estimatedHours, updates.completedHours))
-                : nextStatus === 'Completed'
-                  ? lm.estimatedHours
-                  : nextStatus === 'Not Started'
-                    ? 0
-                    : Math.max(2, lm.completedHours);
-            return { ...lm, status: nextStatus, completedHours: nextHours };
-          }),
-        }),
-        target
-          ? `Updated learning module "${target.title}" (${updates.status ?? target.status})`
-          : undefined,
-        'learn'
-      );
+    (moduleId: string, updates: LearningModuleUpdate) => {
+      setDna((prev) => {
+        const target = prev.learningModules.find((lm) => lm.id === moduleId);
+        const next = applyLearningModuleUpdate(prev, moduleId, updates);
+        return {
+          ...next,
+          activities: target
+            ? [
+                makeActivity(
+                  `Updated learning module "${target.title}" (${updates.status ?? target.status})`,
+                  'learn'
+                ),
+                ...next.activities,
+              ].slice(0, 20)
+            : next.activities,
+          updatedAt: new Date().toISOString(),
+        };
+      });
     },
-    [dna.learningModules, mutateDNA]
+    []
   );
 
   const addProject = useCallback(
     (project: Omit<ProjectItem, 'id' | 'updatedAt'>) => {
-      const created: ProjectItem = {
-        ...project,
-        id: `proj-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        updatedAt: new Date().toISOString().slice(0, 10),
-      };
       mutateDNA(
-        (prev) => ({
-          ...prev,
-          projects: [created, ...prev.projects],
-        }),
+        (prev) => applyProjectAddition(prev, project),
         `Added project "${project.title}" (${project.complexity})`,
         'projects'
       );
@@ -441,14 +279,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   const updateProject = useCallback(
     (projectId: string, updates: Partial<Omit<ProjectItem, 'id'>>) => {
       mutateDNA(
-        (prev) => ({
-          ...prev,
-          projects: prev.projects.map((p) =>
-            p.id === projectId
-              ? { ...p, ...updates, updatedAt: new Date().toISOString().slice(0, 10) }
-              : p
-          ),
-        }),
+        (prev) => applyProjectUpdate(prev, projectId, updates),
         `Updated project "${updates.title ?? 'portfolio entry'}"`,
         'projects'
       );
@@ -456,32 +287,27 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
     [mutateDNA]
   );
 
-  const deleteProject = useCallback(
-    (projectId: string) => {
-      const target = dna.projects.find((p) => p.id === projectId);
-      mutateDNA(
-        (prev) => ({
-          ...prev,
-          projects: prev.projects.filter((p) => p.id !== projectId),
-        }),
-        target ? `Removed project "${target.title}"` : undefined,
-        'projects'
-      );
-    },
-    [dna.projects, mutateDNA]
-  );
+  const deleteProject = useCallback((projectId: string) => {
+    setDna((prev) => {
+      const target = prev.projects.find((p) => p.id === projectId);
+      const next = applyProjectDeletion(prev, projectId);
+      return {
+        ...next,
+        activities: target
+          ? [makeActivity(`Removed project "${target.title}"`, 'projects'), ...next.activities].slice(
+              0,
+              20
+            )
+          : next.activities,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
 
   const addAchievement = useCallback(
     (achievement: Omit<AchievementItem, 'id'>) => {
-      const created: AchievementItem = {
-        ...achievement,
-        id: `ach-${Date.now()}`,
-      };
       mutateDNA(
-        (prev) => ({
-          ...prev,
-          achievements: [created, ...prev.achievements],
-        }),
+        (prev) => applyAchievementAddition(prev, achievement),
         `Logged achievement: ${achievement.title}`,
         'profile'
       );
@@ -489,60 +315,34 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
     [mutateDNA]
   );
 
-  const deleteAchievement = useCallback(
-    (achievementId: string) => {
-      const target = dna.achievements.find((a) => a.id === achievementId);
-      mutateDNA(
-        (prev) => ({
-          ...prev,
-          achievements: prev.achievements.filter((a) => a.id !== achievementId),
-        }),
-        target ? `Removed achievement "${target.title}"` : undefined,
-        'profile'
-      );
-    },
-    [dna.achievements, mutateDNA]
-  );
+  const deleteAchievement = useCallback((achievementId: string) => {
+    setDna((prev) => {
+      const target = prev.achievements.find((a) => a.id === achievementId);
+      const next = applyAchievementDeletion(prev, achievementId);
+      return {
+        ...next,
+        activities: target
+          ? [
+              makeActivity(`Removed achievement "${target.title}"`, 'profile'),
+              ...next.activities,
+            ].slice(0, 20)
+          : next.activities,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
 
   const toggleSavedOpportunity = useCallback(
     (opportunityId: string) => {
-      mutateDNA((prev) => {
-        const exists = prev.savedOpportunityIds.includes(opportunityId);
-        return {
-          ...prev,
-          savedOpportunityIds: exists
-            ? prev.savedOpportunityIds.filter((id) => id !== opportunityId)
-            : [...prev.savedOpportunityIds, opportunityId],
-        };
-      });
+      mutateDNA((prev) => applySavedOpportunityToggle(prev, opportunityId));
     },
     [mutateDNA]
   );
 
   const updateApplicationStatus = useCallback(
-    (
-      opportunityId: string,
-      updates: { status: ApplicationStatus; deadline?: string; notes?: string }
-    ) => {
+    (opportunityId: string, updates: ApplicationStatusUpdate) => {
       mutateDNA(
-        (prev) => {
-          const tracker = { ...(prev.applicationTracker ?? {}) };
-          const current = tracker[opportunityId];
-          tracker[opportunityId] = {
-            status: updates.status,
-            deadline: updates.deadline !== undefined ? updates.deadline : current?.deadline,
-            notes: updates.notes !== undefined ? updates.notes : current?.notes,
-            updatedAt: new Date().toISOString().slice(0, 10),
-          };
-          const savedIds = prev.savedOpportunityIds.includes(opportunityId)
-            ? prev.savedOpportunityIds
-            : [...prev.savedOpportunityIds, opportunityId];
-          return {
-            ...prev,
-            savedOpportunityIds: savedIds,
-            applicationTracker: tracker,
-          };
-        },
+        (prev) => applyApplicationStatusUpdate(prev, opportunityId, updates),
         `Updated opportunity status to ${updates.status}`,
         'opportunities'
       );
@@ -552,26 +352,8 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
 
   const addCustomOpportunity = useCallback(
     (opportunity: Omit<OpportunityItem, 'id' | 'isDemoSample'>) => {
-      const created: OpportunityItem = {
-        ...opportunity,
-        id: `user-opp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        isDemoSample: false,
-      };
       mutateDNA(
-        (prev) => ({
-          ...prev,
-          customOpportunities: [created, ...(prev.customOpportunities ?? [])],
-          savedOpportunityIds: [...prev.savedOpportunityIds, created.id],
-          applicationTracker: {
-            ...(prev.applicationTracker ?? {}),
-            [created.id]: {
-              status: 'Saved',
-              deadline: created.userDeadline,
-              notes: '',
-              updatedAt: new Date().toISOString().slice(0, 10),
-            },
-          },
-        }),
+        (prev) => applyCustomOpportunityAddition(prev, opportunity),
         `Added tracked opportunity: ${opportunity.title}`,
         'opportunities'
       );
@@ -582,18 +364,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   const deleteCustomOpportunity = useCallback(
     (opportunityId: string) => {
       mutateDNA(
-        (prev) => {
-          const nextTracker = { ...(prev.applicationTracker ?? {}) };
-          delete nextTracker[opportunityId];
-          return {
-            ...prev,
-            customOpportunities: (prev.customOpportunities ?? []).filter(
-              (o) => o.id !== opportunityId
-            ),
-            savedOpportunityIds: prev.savedOpportunityIds.filter((id) => id !== opportunityId),
-            applicationTracker: nextTracker,
-          };
-        },
+        (prev) => applyCustomOpportunityDeletion(prev, opportunityId),
         'Removed tracked opportunity',
         'opportunities'
       );
@@ -602,10 +373,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   );
 
   const saveAgentMessages = useCallback((messages: AgentMessage[]) => {
-    setDna((prev) => ({
-      ...prev,
-      agentMessages: messages.slice(-40),
-    }));
+    setDna((prev) => applyAgentMessagesSave(prev, messages));
   }, []);
 
   const clearAgentMessages = useCallback(() => {
@@ -618,11 +386,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   const saveQuizAnswers = useCallback(
     (answers: Record<string, string>, derivedInterests: string[]) => {
       mutateDNA(
-        (prev) => ({
-          ...prev,
-          quizAnswers: answers,
-          interests: derivedInterests.length > 0 ? derivedInterests : prev.interests,
-        }),
+        (prev) => applyQuizAnswers(prev, answers, derivedInterests),
         'Completed Career Clarity Quiz and updated interests',
         'discover'
       );
@@ -631,13 +395,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleInterviewCheck = useCallback((questionId: string) => {
-    setDna((prev) => {
-      const current = prev.interviewCheckedIds ?? [];
-      const next = current.includes(questionId)
-        ? current.filter((id) => id !== questionId)
-        : [...current, questionId];
-      return { ...prev, interviewCheckedIds: next };
-    });
+    setDna((prev) => applyInterviewCheckToggle(prev, questionId));
   }, []);
 
   const importCareerDNA = useCallback((raw: unknown): { ok: boolean; error?: string } => {
@@ -660,31 +418,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loadDemoPersona = useCallback(() => {
-    setDna({
-      ...ARJUN_DEMO_PERSONA,
-      academic: { ...ARJUN_DEMO_PERSONA.academic },
-      personalDetails: { ...(ARJUN_DEMO_PERSONA.personalDetails ?? {}) },
-      interests: [...ARJUN_DEMO_PERSONA.interests],
-      skills: ARJUN_DEMO_PERSONA.skills.map((s) => ({ ...s })),
-      projects: ARJUN_DEMO_PERSONA.projects.map((p) => ({
-        ...p,
-        skillsDemonstrated: [...p.skillsDemonstrated],
-      })),
-      milestones: getMilestonesForTrack('backend-engineering', true),
-      learningModules: DEFAULT_LEARNING_MODULES.map((lm) => ({
-        ...lm,
-        topics: [...lm.topics],
-      })),
-      achievements: ARJUN_DEMO_PERSONA.achievements.map((a) => ({ ...a })),
-      activities: ARJUN_DEMO_PERSONA.activities.map((act) => ({ ...act })),
-      savedOpportunityIds: [...ARJUN_DEMO_PERSONA.savedOpportunityIds],
-      customOpportunities: [],
-      applicationTracker: { ...(ARJUN_DEMO_PERSONA.applicationTracker ?? {}) },
-      agentMessages: [],
-      quizAnswers: {},
-      interviewCheckedIds: [],
-      updatedAt: new Date().toISOString(),
-    });
+    setDna(createDemoPersonaClone());
   }, []);
 
   const readiness = useMemo(() => computeCareerReadiness(dna), [dna]);

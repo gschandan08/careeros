@@ -9,6 +9,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { matchOpportunitiesWithAI } from '../services/ai/engines';
@@ -33,7 +34,7 @@ const APP_STATUSES: ApplicationStatus[] = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600';
+  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400';
 
 export function OpportunitiesPage() {
   const {
@@ -138,6 +139,7 @@ export function OpportunitiesPage() {
           </div>
         }
       />
+      <AiDataNotice />
 
       {/* Explicit Transparency Notice */}
       <Card className="p-4">
@@ -179,10 +181,11 @@ export function OpportunitiesPage() {
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="opp-title" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Role / Event Title *
                 </label>
                 <input
+                  id="opp-title"
                   type="text"
                   required
                   value={title}
@@ -192,10 +195,11 @@ export function OpportunitiesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="opp-org" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Organization
                 </label>
                 <input
+                  id="opp-org"
                   type="text"
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
@@ -204,10 +208,11 @@ export function OpportunitiesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="opp-category" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Category
                 </label>
                 <select
+                  id="opp-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as OpportunityCategory)}
                   className={INPUT_CLASS}
@@ -220,10 +225,11 @@ export function OpportunitiesPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="opp-mode" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Mode
                   </label>
                   <input
+                    id="opp-mode"
                     type="text"
                     value={mode}
                     onChange={(e) => setMode(e.target.value)}
@@ -232,10 +238,11 @@ export function OpportunitiesPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="opp-cgpa" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Min CGPA
                   </label>
                   <input
+                    id="opp-cgpa"
                     type="number"
                     min="0"
                     max="10"
@@ -248,10 +255,11 @@ export function OpportunitiesPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="opp-deadline" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Deadline (Optional)
                 </label>
                 <input
+                  id="opp-deadline"
                   type="date"
                   value={deadline}
                   onChange={(e) => setDeadline(e.target.value)}
@@ -259,10 +267,11 @@ export function OpportunitiesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="opp-url" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Official Posting URL (Optional)
                 </label>
                 <input
+                  id="opp-url"
                   type="url"
                   value={userUrl}
                   onChange={(e) => setUserUrl(e.target.value)}
@@ -271,10 +280,11 @@ export function OpportunitiesPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="opp-skills" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Relevant Skills (comma-separated)
                 </label>
                 <input
+                  id="opp-skills"
                   type="text"
                   value={skillsText}
                   onChange={(e) => setSkillsText(e.target.value)}
@@ -282,10 +292,11 @@ export function OpportunitiesPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="opp-summary" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Notes / Summary
                 </label>
                 <input
+                  id="opp-summary"
                   type="text"
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
@@ -313,6 +324,7 @@ export function OpportunitiesPage() {
             <button
               key={cat}
               type="button"
+              aria-pressed={selectedCategory === cat}
               onClick={() => setSelectedCategory(cat)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                 selectedCategory === cat
@@ -327,6 +339,7 @@ export function OpportunitiesPage() {
 
         <button
           type="button"
+          aria-pressed={savedOnly}
           onClick={() => setSavedOnly((v) => !v)}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
             savedOnly
