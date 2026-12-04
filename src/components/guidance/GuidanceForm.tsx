@@ -6,7 +6,16 @@ import { STAGES, STREAMS, type GuidanceProfile } from '../../guidance/types';
 export const GUIDANCE_INPUT_CLASS =
   'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100';
 
-const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+const unique = (values: string[]) => {
+  const map = new Map<string, string>();
+  for (const item of values) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!map.has(key)) map.set(key, trimmed);
+  }
+  return [...map.values()].sort((a, b) => a.localeCompare(b));
+};
 const INTERESTS = unique(CATALOG.flatMap((career) => career.interests));
 const STRENGTHS = unique(CATALOG.flatMap((career) => career.strengths));
 const SUBJECTS = unique(

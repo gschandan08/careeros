@@ -115,9 +115,12 @@ export function LandingPage({
             Compare streams, degrees and hands-on routes. See what a career involves, what it asks of you, and one thing you can try this week. Already studying or working? Start from where you are.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button size="lg" onClick={onStartOnboarding}>
-              {showDemoEntry ? 'Build Your Personal Career DNA' : 'Edit Your Career DNA'}
+            <Button size="lg" onClick={() => onNavigate('discover')}>
+              Find My Career (5 min)
               <ArrowRight className="h-4 w-4" />
+            </Button>
+            <Button variant="secondary" size="lg" onClick={onStartOnboarding}>
+              {showDemoEntry ? 'Build Your Personal Career DNA' : 'Edit Your Career DNA'}
             </Button>
             <Button
               variant="secondary"

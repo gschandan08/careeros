@@ -66,6 +66,7 @@ test('an undecided student can choose outside their stream, inspect NEET and use
   await page.setViewportSize({ width: 390, height: 844 });
   await onboard(page, 'commerce', 'class10', 'exploring');
   await page.getByRole('button', { name: 'Compare careers', exact: true }).click();
+  await page.getByRole('tab', { name: /03 Browse All/ }).click();
   await page.getByLabel('Search careers').fill('Physician / Medical Doctor');
   await page.getByRole('button', { name: 'Select Direction', exact: true }).first().click();
   await page.goto('/#roadmap');
@@ -154,6 +155,7 @@ test('a Class 10 student compares future subject combinations without changing t
 }) => {
   await onboard(page, 'undecided', 'class10', 'exploring');
   await page.goto('/#discover');
+  await page.getByRole('tab', { name: /02 Compare/ }).click();
   await page
     .getByText('What if I choose a different stream after Class 10?', { exact: true })
     .click();
@@ -174,4 +176,27 @@ test('a Class 10 student compares future subject combinations without changing t
   );
   expect(dna.guidance).toMatchObject({ stage: 'class10', stream: 'undecided', subjects: [] });
   expect(dna.targetTrackId).toBe('exploring');
+});
+
+test('a student completes the 5-minute Quick Finder and reaches Top 3 matches and Roadmap', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Find My Career (5 min)' }).click();
+  await expect(page.getByRole('heading', { name: 'Quick Career Check-in' })).toBeVisible();
+  await page.getByLabel('Current educational stage').selectOption('class10');
+  await page.getByLabel('Academic stream (or Undecided)').selectOption('pcb');
+  const healthGroup = page.locator('fieldset', {
+    hasText: 'Understanding biology, medicine, health',
+  });
+  await healthGroup.locator('label', { hasText: '5' }).click();
+  await page.getByRole('button', { name: 'Biology', exact: true }).click();
+  await page.getByRole('button', { name: 'Low-cost / Govt', exact: true }).click();
+  await page.getByRole('button', { name: 'See My Top 3 Matches' }).click();
+  await expect(page.getByRole('heading', { name: 'Your Top 3 Matches' })).toBeVisible();
+  await expect(page.getByText('#1 Top Match')).toBeVisible();
+  await page.getByRole('button', { name: 'Choose & Roadmap' }).first().click();
+  await expect(page.getByRole('heading', { name: /Routes towards/ })).toBeVisible();
+  const accessibility = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(accessibility.violations).toEqual([]);
 });

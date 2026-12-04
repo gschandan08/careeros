@@ -159,12 +159,13 @@ describe('stream-independent guidance UI', () => {
   it('browses non-technical domains even when the saved profile came from engineering', () => {
     const html = renderToStaticMarkup(<DiscoverPage onNavigate={() => {}} />);
     expect(html).toContain('Example creative career');
-    expect(html).toContain('All career domains');
+    expect(html).toContain('01 Quick Finder');
+    expect(html).toContain('02 Compare &amp; What-If');
+    expect(html).toContain('03 Browse All 1');
+    expect(html).toContain('Your Top 3 Matches');
     expect(html).toContain('Creative practice');
     expect(html).toContain('Compare career');
-    expect(html).toContain('Optional legacy technical-track quiz');
-    expect(html).toContain('for="career-search"');
-    expect(html).toContain('ordering:');
+    expect(html).toContain('Exploration ordering:');
     expect(html).not.toContain('AI Verified');
     expect(html).not.toContain('points/100');
   });
