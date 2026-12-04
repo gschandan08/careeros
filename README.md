@@ -52,6 +52,19 @@ AI features only run when you explicitly request them. A minimized, action-speci
 | Automated tests | Vitest, Playwright, and axe-core accessibility checks |
 | Code quality and delivery | Oxlint, TypeScript build checks, npm audit, GitHub Actions, Docker, and Render |
 
+## How the project addresses evaluation criteria
+
+We have made concrete improvements for the criteria below. This evidence explains what we built; it is **not a claim of a guaranteed 100% score**. Only the official evaluation can determine a score.
+
+| Criterion | What we implemented |
+| --- | --- |
+| **Code quality** | Kept career ranking and route evaluation in deterministic, typed TypeScript modules, separate from React screens and the Node.js AI proxy. AI input/output contracts are bounded and validated. Oxlint is run with `--deny-warnings`; TypeScript build checks and tests run in CI. |
+| **Security** | AI keys stay server-side; requests use per-engine input allowlists, bounded JSON inputs, origin/content-type checks, a 128 KiB request-body limit, timeouts, and in-memory per-client/global rate limits. Production responses include CSP and other security headers. GitHub secret scanning and push protection are enabled, and the latest `npm audit --audit-level=high` found no vulnerabilities. Browser storage is local but **not encrypted**; the GitHub private vulnerability-reporting setting is not enabled yet (see [SECURITY.md](SECURITY.md)). |
+| **Efficiency** | The Discover flow targets a roughly five-minute first pass: eight quick activity ratings lead straight to three matches. Ranking and route checks run locally without AI calls; AI is optional and only runs when the student asks. Career progress is stored in the browser rather than requiring an account or database. No performance benchmark is claimed. |
+| **Testing** | Vitest covers catalogue, ranking, progress, AI validation, server input handling, and HTTP behavior. Playwright exercises end-to-end journeys and axe accessibility checks. GitHub Actions runs dependency audit, lint, tests, build, and browser checks on pushes to `main` and pull requests. Current suite: 246 unit/integration tests and 18 browser tests. |
+| **Accessibility** | The browser suite runs axe checks with WCAG 2.0, 2.1, and 2.2 A/AA tags. The interface includes a skip link, labelled controls, visible keyboard focus, keyboard-aware mobile navigation, responsive layouts, and light/dark themes. Automated checks are a baseline, not a substitute for assistive-technology testing. |
+| **Problem-statement alignment** | CareerOS supports eight education stages and eleven stream choices, including Undecided; its catalogue spans 29 careers and 18 domains. It connects discovery to routes, exams, multi-stage roadmaps, learning, projects, opportunity tracking, career profile, and an optional AI agent through shared Career DNA. Students can explore across streams without being forced into an engineering or medicine goal. |
+
 ## Tests and quality checks
 
 The project includes **246 unit and integration tests** and **18 browser journeys**. The Playwright suite checks real app flows on mobile and desktop and runs axe checks tagged for WCAG 2.0, 2.1, and 2.2 A/AA. These automated checks are useful safeguards, but do not replace testing with assistive technologies and people who use them.
