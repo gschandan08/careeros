@@ -1,4 +1,6 @@
 import { CAREER_TRACKS, DEFAULT_LEARNING_MODULES, TRACK_MILESTONES } from '../../data/demoPersona';
+import { guidanceAgentFallback, guidanceDiscoveryFallback, guidanceRoadmapFallback, guidanceSkillGapFallback } from './guidanceFallbacks';
+import { guidanceContext, guidanceEvidenceRefs, rankedCandidates, selectedEducationRoute, usesGuidance } from './guidanceContext';
 import type { CareerDNA, CareerTrack, MilestonePhase } from '../../types/career';
 import {
   computeCareerReadiness,
@@ -9,7 +11,7 @@ import {
 } from '../../utils/careerCalculations';
 import { adaptCareerDNA } from './careerDnaAdapter';
 import {
-  ALLOWED_TRACK_IDS,
+  agentEvidenceRefs,
   type AgentAvailableEvidence,
   buildCareerAgentInput,
   buildDiscoveryInput,
@@ -37,6 +39,7 @@ import {
   validateAdaptiveRoadmapResult,
   validateCareerAgentResult,
   validateCareerDiscoveryResult,
+  validateGuidanceGrounding,
   validateOpportunityMatcherResult,
   validateSkillGapResult,
 } from './validation';
@@ -48,6 +51,7 @@ function targetTrack(dna: CareerDNA): CareerTrack {
 }
 
 function skillGapFallback(dna: CareerDNA): SkillGapResult {
+  if (usesGuidance(dna)) return guidanceSkillGapFallback(dna);
   const track = targetTrack(dna);
   const gaps = track.requiredSkills.map((requirement) => {
     const skill = dna.skills.find((item) => skillKey(item.name) === skillKey(requirement.name));
@@ -105,6 +109,7 @@ function skillGapFallback(dna: CareerDNA): SkillGapResult {
 }
 
 function discoveryFallback(dna: CareerDNA): CareerDiscoveryResult {
+  if (usesGuidance(dna)) return guidanceDiscoveryFallback(dna);
   const terms = [...dna.interests, dna.primaryGoal].filter(Boolean).map(skillKey);
   const hasSignals = terms.length > 0 || dna.skills.length > 0 || dna.projects.length > 0;
   if (!hasSignals) {
@@ -171,6 +176,7 @@ function discoveryFallback(dna: CareerDNA): CareerDiscoveryResult {
 }
 
 function roadmapFallback(dna: CareerDNA): AdaptiveRoadmapResult {
+  if (usesGuidance(dna)) return guidanceRoadmapFallback(dna);
   const track = targetTrack(dna);
   const templates = TRACK_MILESTONES[track.id] ?? TRACK_MILESTONES['backend-engineering'];
   const snapshot = adaptCareerDNA(dna);
@@ -358,6 +364,7 @@ function careerAgentFallback(
   snapshot: CareerDnaV1,
   userMessage: string,
 ): CareerAgentResult {
+  if (usesGuidance(dna)) return guidanceAgentFallback(dna, userMessage);
   const q = userMessage.trim().toLowerCase();
   const readiness = computeCareerReadiness(dna);
   const track = targetTrack(dna);
@@ -624,6 +631,7 @@ function careerAgentFallback(
 async function requestEngine(engine: string, input: Record<string, unknown>, repair?: { errors: string[]; previous_output: unknown }): Promise<unknown> {
   const response = await fetch('/api/careeros/engine', {
     method: 'POST',
+    signal: AbortSignal.timeout(15_000),
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ engine, input, ...(repair ? { repair } : {}) }),
   });
@@ -683,7 +691,8 @@ export async function discoverCareers(dna: CareerDNA): Promise<EngineRun<CareerD
     const snapshot = adaptCareerDNA(dna);
     const input = buildDiscoveryInput(dna, snapshot);
     return await runWithValidation('career_discovery.v1', input, (value): value is CareerDiscoveryResult =>
-      validateCareerDiscoveryResult(value, { allowedTrackIds: ALLOWED_TRACK_IDS, allowedEvidenceRefs: discoveryEvidencePaths(snapshot) }),
+      validateCareerDiscoveryResult(value, { allowedTrackIds: input.candidate_tracks.map((item) => item.id), allowedEvidenceRefs: [...discoveryEvidencePaths(snapshot), ...(usesGuidance(dna) ? guidanceEvidenceRefs(dna) : [])], ...(usesGuidance(dna) ? { expectedRanking: rankedCandidates(dna).map((item) => ({ id: item.career.id, score: item.score })) } : {}) }) &&
+        (!usesGuidance(dna) || validateGuidanceGrounding(value, guidanceContext(dna), 'discovery')),
     () => discoveryFallback(dna));
   } catch (error) {
     return { data: discoveryFallback(dna), source: 'fallback', message: error instanceof Error ? `Career DNA could not be normalized; showing deterministic fallback. ${error.message}` : 'Career DNA could not be normalized; showing deterministic fallback.' };
@@ -700,7 +709,8 @@ export async function architectRoadmap(dna: CareerDNA, skillGap?: SkillGapResult
     const allowedCatalogIds = input.learning_catalog.map((module) => module.id);
     const allowedSkillNames = input.selected_track.required_skills.map((skill) => skill.name);
     return await runWithValidation('roadmap_architect.v1', input, (value): value is AdaptiveRoadmapResult =>
-      validateAdaptiveRoadmapResult(value, { trackId, allowedCatalogIds, allowedSkillNames, weeklyCapacity, targetDate }),
+      validateAdaptiveRoadmapResult(value, { trackId, allowedCatalogIds, allowedSkillNames, weeklyCapacity, targetDate }) &&
+        (!usesGuidance(dna) || validateGuidanceGrounding(value, guidanceContext(dna), 'roadmap')),
     () => roadmapFallback(dna));
   } catch (error) {
     return { data: roadmapFallback(dna), source: 'fallback', message: error instanceof Error ? `Career DNA could not be normalized; showing deterministic fallback. ${error.message}` : 'Career DNA could not be normalized; showing deterministic fallback.' };
@@ -741,7 +751,9 @@ export async function askCareerAgent(
     return await runWithValidation(
       'career_agent.v1',
       input,
-      (value): value is CareerAgentResult => validateCareerAgentResult(value, { maxActions: 3 }),
+      (value): value is CareerAgentResult => validateCareerAgentResult(value, { maxActions: 3, allowedEvidenceRefs: agentEvidenceRefs(dna, snapshot), requireEvidence: true,
+        ...(usesGuidance(dna) && selectedEducationRoute(dna) ? { requiredEvidenceRefs: [`catalog[${dna.targetTrackId}]`, `routes[${selectedEducationRoute(dna)!.id}]`] } : {}),
+      }) && (!usesGuidance(dna) || validateGuidanceGrounding(value, guidanceContext(dna), 'agent')),
       () => careerAgentFallback(dna, snapshot, userMessage),
     );
   } catch (error) {

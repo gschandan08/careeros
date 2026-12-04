@@ -198,20 +198,20 @@ export function computeOpportunityMatches(dna: CareerDNA): OpportunityMatch[] {
       let score = 35;
 
       // Year eligibility
-      if (opp.targetYears.length === 0 || opp.targetYears.includes(dna.academic.year)) {
+      if (opp.targetYears.length === 0) {
+        reasons.push('No year requirement recorded; check the original posting.');
+      } else if (opp.targetYears.includes(dna.academic.year)) {
         score += 20;
-        reasons.push(
-          opp.targetYears.length === 0
-            ? 'Open year eligibility (verify official requirements).'
-            : `Open to ${dna.academic.year} ${dna.academic.degree} students.`
-        );
+        reasons.push(`Your study year matches the recorded requirement: ${dna.academic.year}.`);
       } else {
         gaps.push(`Typically targets ${opp.targetYears.join(' / ')} students.`);
       }
 
       // CGPA check
       if (opp.minCgpa !== undefined) {
-        if (dna.academic.cgpa >= opp.minCgpa) {
+        if (!Number.isFinite(dna.academic.cgpa) || dna.academic.cgpa <= 0) {
+          gaps.push('Your CGPA is not recorded; a grade requirement cannot be checked.');
+        } else if (dna.academic.cgpa >= opp.minCgpa) {
           score += 12;
           reasons.push(`Your CGPA (${dna.academic.cgpa.toFixed(1)}) meets the ${opp.minCgpa.toFixed(1)} threshold.`);
         } else {

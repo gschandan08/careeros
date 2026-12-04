@@ -395,7 +395,7 @@ describe('local storage sanitization & core calculations', () => {
     expect(blocks.length).toBeGreaterThan(0);
     const md = generateResumeMarkdown(ARJUN_DEMO_PERSONA);
     expect(md).toContain(ARJUN_DEMO_PERSONA.name);
-    expect(md).toContain('## Technical Skills');
+    expect(md).toContain('## Skills (self-reported)');
     expect(md).toContain('## Projects');
 
     const withCustom = {

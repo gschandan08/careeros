@@ -1,6 +1,9 @@
-import type { AgentActionSuggestion, CareerDNA } from '../../types/career';
+import type { AgentActionSuggestion, CareerDNA, OpportunityItem } from '../../types/career';
+import type { GuidanceProfile } from '../../guidance/types';
 
 export interface CareerDnaV1 {
+  /** Optional v1 extension: older persisted requests remain readable. */
+  guidance?: GuidanceProfile;
   schema_version: 'careerdna.v1';
   profile: { display_name: string | null; is_demo_persona: boolean };
   academics: {
@@ -14,6 +17,7 @@ export interface CareerDnaV1 {
   career_intent: {
     primary_goal: string | null;
     target_track_id: string | null;
+    education_route_id?: string | null;
     interests: string[];
   };
   constraints: {
@@ -106,7 +110,7 @@ export interface SkillGapResult {
 
 export interface RoadmapMilestoneDraft {
   id: string;
-  phase: 'Foundation' | 'Core Engineering' | 'Projects & Proof' | 'Internship Readiness';
+  phase: 'Foundation' | 'Core Engineering' | 'Core Practice' | 'Projects & Proof' | 'Internship Readiness';
   title: string;
   description: string;
   target_week_start: number;
@@ -138,7 +142,7 @@ export interface OpportunityInputRecord {
   id: string;
   title: string;
   organization: string;
-  category: 'Internship' | 'Hackathon' | 'Scholarship' | 'Competition';
+  category: OpportunityItem['category'];
   target_years: number[];
   min_cgpa: number | null;
   relevant_skills: string[];

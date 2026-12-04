@@ -1,5 +1,8 @@
 import type { CareerDNA } from '../../types/career';
 import { CAREER_TRACKS } from '../../data/demoPersona';
+import { findCareer } from '../../guidance/catalog';
+import { getGuidance } from '../../guidance/engine';
+import { selectedEducationRoute, usesGuidance } from './guidanceContext';
 import type { CareerDnaV1 } from './types';
 import { validateCareerDnaV1 } from './validation';
 
@@ -46,13 +49,14 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
 
   const year = parseStudyYear(dna.academic.year);
   if (year === null) missing.add('academics.year_of_study');
-  if (!Number.isFinite(dna.academic.cgpa) || dna.academic.cgpa < 0 || dna.academic.cgpa > 10) {
+  if (!Number.isFinite(dna.academic.cgpa) || dna.academic.cgpa <= 0 || dna.academic.cgpa > 10) {
     missing.add('academics.cgpa');
   }
   if (!Number.isFinite(dna.dailyStudyHours) || dna.dailyStudyHours < 0) {
     missing.add('constraints.daily_study_hours');
   }
-  if (!dna.targetTrackId || !CAREER_TRACKS.some((track) => track.id === dna.targetTrackId)) {
+  const knownTarget = dna.targetTrackId === 'exploring' || Boolean(findCareer(dna.targetTrackId)) || CAREER_TRACKS.some((track) => track.id === dna.targetTrackId);
+  if (!knownTarget) {
     missing.add('career_intent.target_track_id');
   }
   if (!textOrNull(dna.primaryGoal)) missing.add('career_intent.primary_goal');
@@ -72,8 +76,13 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
       .map((project) => project.id);
 
   // Data minimization: display_name, email, phone, and social URLs are intentionally omitted.
+  const guidance = usesGuidance(dna) ? getGuidance(dna) : undefined;
   const snapshot: CareerDnaV1 = {
     schema_version: 'careerdna.v1',
+    ...(guidance ? { guidance: {
+      stage: guidance.stage, stream: guidance.stream, subjects: guidance.subjects.slice(0, 20), strengths: guidance.strengths.slice(0, 20), interests: guidance.interests.slice(0, 20),
+      budget: guidance.budget, ...(guidance.maxYears === undefined ? {} : { maxYears: guidance.maxYears }),
+    } } : {}),
     profile: {
       display_name: null,
       is_demo_persona: dna.isDemoPersona,
@@ -83,7 +92,7 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
       branch: textOrNull(dna.academic.branch),
       year_of_study: year,
       cgpa:
-        Number.isFinite(dna.academic.cgpa) && dna.academic.cgpa >= 0 && dna.academic.cgpa <= 10
+        Number.isFinite(dna.academic.cgpa) && dna.academic.cgpa > 0 && dna.academic.cgpa <= 10
           ? dna.academic.cgpa
           : null,
       institution: textOrNull(dna.academic.institution),
@@ -91,14 +100,15 @@ export function adaptCareerDNA(dna: CareerDNA): CareerDnaV1 {
     },
     career_intent: {
       primary_goal: textOrNull(dna.primaryGoal),
-      target_track_id: CAREER_TRACKS.some((track) => track.id === dna.targetTrackId)
+      target_track_id: knownTarget
         ? dna.targetTrackId
         : null,
+      ...(guidance ? { education_route_id: selectedEducationRoute(dna)?.id ?? null } : {}),
       interests: dna.interests.filter((interest) => typeof interest === 'string' && interest.trim().length > 0),
     },
     constraints: {
       daily_study_hours:
-        Number.isFinite(dna.dailyStudyHours) && dna.dailyStudyHours >= 0
+        Number.isFinite(dna.dailyStudyHours) && dna.dailyStudyHours >= 0 && dna.dailyStudyHours <= 16
           ? dna.dailyStudyHours
           : null,
       weekly_hours_override: null,

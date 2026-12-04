@@ -1,7 +1,10 @@
 import { CAREER_TRACKS, DEFAULT_LEARNING_MODULES } from '../../data/demoPersona';
+import { CATALOG, findCareer } from '../../guidance/catalog';
+import { guidanceContext, guidanceEvidenceRefs, rankedCandidates, usesGuidance } from './guidanceContext';
 import type { CareerDNA, CareerTrack, OpportunityItem } from '../../types/career';
 import { getAllOpportunities } from '../../utils/careerCalculations';
 import { adaptCareerDNA, parseYearOfStudy } from './careerDnaAdapter';
+import { validateAdaptiveRoadmapResult, validateCareerDiscoveryResult, validateOpportunityMatcherResult, validateSkillGapResult } from './validation';
 import type {
   AdaptiveRoadmapResult,
   CareerDiscoveryResult,
@@ -19,7 +22,22 @@ export const ENGINE_IDS = {
   careerAgent: 'career_agent.v1',
 } as const;
 
-export const ALLOWED_TRACK_IDS = CAREER_TRACKS.map((track) => track.id);
+export const ALLOWED_TRACK_IDS = [...new Set([...CATALOG.map((career) => career.id), ...CAREER_TRACKS.map((track) => track.id)])];
+
+function selectedEngineTrack(dna: CareerDNA) {
+  const career = usesGuidance(dna) ? findCareer(dna.targetTrackId) : undefined;
+  if (career) return {
+    id: career.id, title: career.title,
+    requiredSkills: career.skills.slice(0, 8).map((name) => ({ name, targetProficiency: null, weight: 1 / Math.min(8, career.skills.length) })),
+    coreOutcomes: [career.project.deliverable],
+  };
+  if (usesGuidance(dna)) return { id: 'exploring', title: 'Exploring career directions', requiredSkills: [], coreOutcomes: ['Compare pathways and try an interest experiment.'] };
+  return CAREER_TRACKS.find((item) => item.id === dna.targetTrackId) ?? CAREER_TRACKS[0];
+}
+
+function optionalGuidanceContext(dna: CareerDNA) {
+  return usesGuidance(dna) ? { guidance_context: guidanceContext(dna) } : {};
+}
 
 function toTrackJson(track: CareerTrack) {
   return {
@@ -45,6 +63,7 @@ export function evidenceReferenceIds(dna: CareerDnaV1): string[] {
 
 export function discoveryEvidencePaths(dna: CareerDnaV1): string[] {
   return [
+    ...(dna.guidance ? ['guidance.stage', 'guidance.stream', 'guidance.subjects', 'guidance.strengths', 'guidance.interests', 'guidance.budget'] : []),
     ...(dna.career_intent.primary_goal ? ['career_intent.primary_goal'] : []),
     ...(dna.career_intent.target_track_id ? ['career_intent.target_track_id'] : []),
     ...(dna.career_intent.interests.length > 0 ? ['career_intent.interests'] : []),
@@ -60,7 +79,13 @@ export function buildDiscoveryInput(dna: CareerDNA, snapshot = adaptCareerDNA(dn
   return {
     engine: ENGINE_IDS.discovery,
     career_dna: snapshot,
-    candidate_tracks: CAREER_TRACKS.map(toTrackJson),
+    ...optionalGuidanceContext(dna),
+    candidate_tracks: usesGuidance(dna) ? rankedCandidates(dna).slice(0, 3).map(({ career, score, reasons }) => ({
+      id: career.id, title: career.title, description: career.description,
+      required_skills: career.skills.slice(0, 8).map((name) => ({ name, target_proficiency: null, weight: 1 / Math.min(8, career.skills.length) })),
+      ideal_for_interests: career.interests, core_outcomes: [career.project.deliverable],
+      deterministic_score: score, deterministic_reasons: reasons.slice(0, 6),
+    })) : CAREER_TRACKS.slice(0, 4).map(toTrackJson),
     discovery_preferences: {
       max_recommendations: 3,
       student_question: null,
@@ -69,10 +94,11 @@ export function buildDiscoveryInput(dna: CareerDNA, snapshot = adaptCareerDNA(dn
 }
 
 export function buildSkillGapInput(dna: CareerDNA, snapshot = adaptCareerDNA(dna)) {
-  const track = CAREER_TRACKS.find((item) => item.id === dna.targetTrackId) ?? CAREER_TRACKS[0];
+  const track = selectedEngineTrack(dna);
   return {
     engine: ENGINE_IDS.skillGap,
     career_dna: snapshot,
+    ...optionalGuidanceContext(dna),
     target: {
       target_id: track.id,
       target_type: 'track',
@@ -94,12 +120,13 @@ export function buildRoadmapInput(
   snapshot = adaptCareerDNA(dna),
   skillGap?: { gaps: { skill_name: string; priority: string; rationale: string; estimated_hours: number | null }[] },
 ) {
-  const track = CAREER_TRACKS.find((item) => item.id === dna.targetTrackId) ?? CAREER_TRACKS[0];
+  const track = selectedEngineTrack(dna);
   const weeklyCapacity = snapshot.constraints.weekly_hours_override ??
     (snapshot.constraints.daily_study_hours === null ? null : snapshot.constraints.daily_study_hours * 5);
   return {
     engine: ENGINE_IDS.roadmap,
     career_dna: snapshot,
+    ...optionalGuidanceContext(dna),
     selected_track: {
       id: track.id,
       title: track.title,
@@ -110,13 +137,13 @@ export function buildRoadmapInput(
       })),
       core_outcomes: [...track.coreOutcomes],
     },
-    skill_gap_summary: (skillGap?.gaps ?? []).map((gap) => ({
+    skill_gap_summary: (skillGap?.gaps ?? []).filter((gap) => track.requiredSkills.some((skill) => skill.name === gap.skill_name)).slice(0, 8).map((gap) => ({
       skill: gap.skill_name,
       priority: ['critical', 'high', 'medium', 'low'].includes(gap.priority) ? gap.priority : 'medium',
       gap_reason: gap.rationale,
       estimated_hours: gap.estimated_hours ?? 0,
     })),
-    learning_catalog: DEFAULT_LEARNING_MODULES.map((module) => ({
+    learning_catalog: DEFAULT_LEARNING_MODULES.filter((module) => track.requiredSkills.some((skill) => skill.name === module.skillName)).slice(0, 12).map((module) => ({
       id: module.id,
       title: module.title,
       skill_names: [module.skillName],
@@ -177,10 +204,13 @@ export function buildOpportunityMatcherInput(
   snapshot = adaptCareerDNA(dna),
   options?: { includeNonEligible?: boolean; maxResults?: number },
 ) {
-  const records = getAllOpportunities(dna).map(toOpportunityInputRecord);
+  const records = getAllOpportunities(dna)
+    .filter((opp) => !usesGuidance(dna) || opp.relevantTracks.includes(dna.targetTrackId) || (opp.relevantTracks.length === 0 && !opp.isDemoSample))
+    .slice(0, 20).map(toOpportunityInputRecord);
   return {
     engine: ENGINE_IDS.opportunityMatcher,
     career_dna: snapshot,
+    ...optionalGuidanceContext(dna),
     opportunities: records,
     matching_options: {
       max_results: Math.max(1, Math.min(10, options?.maxResults ?? Math.min(10, Math.max(1, records.length)))),
@@ -197,6 +227,15 @@ export interface AgentAvailableEvidence {
   opportunity_result?: OpportunityMatcherResult | null;
 }
 
+export function agentEvidenceRefs(dna: CareerDNA, snapshot: CareerDnaV1): string[] {
+  return [...new Set([
+    ...discoveryEvidencePaths(snapshot), ...evidenceReferenceIds(snapshot),
+    ...(snapshot.constraints.daily_study_hours === null ? [] : ['constraints.daily_study_hours']),
+    ...(usesGuidance(dna) ? guidanceEvidenceRefs(dna) : []),
+    `track:${selectedEngineTrack(dna).id}`,
+  ])];
+}
+
 export function buildCareerAgentInput(
   dna: CareerDNA,
   snapshot: CareerDnaV1,
@@ -204,24 +243,25 @@ export function buildCareerAgentInput(
   recentContext: { role: 'user' | 'agent'; text: string }[],
   availableEvidence?: AgentAvailableEvidence,
 ) {
-  const track = CAREER_TRACKS.find((item) => item.id === dna.targetTrackId) ?? CAREER_TRACKS[0];
+  const track = selectedEngineTrack(dna);
   return {
     engine: ENGINE_IDS.careerAgent,
     career_dna: snapshot,
+    ...optionalGuidanceContext(dna),
     user_message: userMessage.trim().slice(0, 2000),
     recent_context: recentContext.slice(-8).map((turn) => ({
       role: turn.role,
       text: turn.text.slice(0, 1000),
     })),
     available_evidence: {
-      discovery_result: availableEvidence?.discovery_result ?? null,
-      gap_result: availableEvidence?.gap_result ?? null,
-      roadmap_result: availableEvidence?.roadmap_result ?? null,
-      opportunity_result: availableEvidence?.opportunity_result ?? null,
+      discovery_result: availableEvidence?.discovery_result && validateCareerDiscoveryResult(availableEvidence.discovery_result, { allowedTrackIds: buildDiscoveryInput(dna, snapshot).candidate_tracks.map((item) => item.id), allowedEvidenceRefs: agentEvidenceRefs(dna, snapshot) }) ? availableEvidence.discovery_result : null,
+      gap_result: availableEvidence?.gap_result && validateSkillGapResult(availableEvidence.gap_result, { expectedTargetId: track.id, allowedEvidenceRefs: evidenceReferenceIds(snapshot), requirements: track.requiredSkills.map((skill) => ({ name: skill.name, target: skill.targetProficiency, weight: skill.weight })) }) ? availableEvidence.gap_result : null,
+      roadmap_result: availableEvidence?.roadmap_result && validateAdaptiveRoadmapResult(availableEvidence.roadmap_result, { trackId: track.id, allowedCatalogIds: buildRoadmapInput(dna, snapshot).learning_catalog.map((module) => module.id), allowedSkillNames: track.requiredSkills.map((skill) => skill.name), weeklyCapacity: snapshot.constraints.daily_study_hours === null ? null : snapshot.constraints.daily_study_hours * 5, targetDate: snapshot.constraints.target_date }) ? availableEvidence.roadmap_result : null,
+      opportunity_result: availableEvidence?.opportunity_result && validateOpportunityMatcherResult(availableEvidence.opportunity_result, { snapshot, suppliedOpportunities: buildOpportunityMatcherInput(dna, snapshot).opportunities, maxResults: 10, includeNonEligible: true }) ? availableEvidence.opportunity_result : null,
       trusted_knowledge: [
         {
           id: `track:${track.id}`,
-          text: `${track.title} required skills: ${track.requiredSkills.map((s) => `${s.name} (${s.targetProficiency}%)`).join(', ')}. Core outcomes: ${track.coreOutcomes.join('; ')}.`,
+          text: `${track.title} practice skills: ${track.requiredSkills.map((s) => s.name).join(', ')}. Core outcomes: ${track.coreOutcomes.join('; ')}. Numerical targets, when supplied, are app practice heuristics, not admissions or professional thresholds.`,
           source_type: 'app_catalog' as const,
           as_of: snapshot.as_of,
         },
@@ -229,7 +269,7 @@ export function buildCareerAgentInput(
           ? [
               {
                 id: 'user:tracked_opportunities',
-                text: `User has ${dna.customOpportunities.length} personally tracked opportunity record(s): ${dna.customOpportunities.map((o) => `${o.title} (${o.organization}${o.userDeadline ? `, user deadline ${o.userDeadline}` : ''})`).join('; ')}.`,
+                text: `User has personally tracked opportunity record(s): ${dna.customOpportunities.slice(0, 5).map((o) => `${o.title} (${o.organization}${o.userDeadline ? `, user-supplied unverified deadline ${o.userDeadline}` : ''})`).join('; ')}.`,
                 source_type: 'user_supplied' as const,
                 as_of: snapshot.as_of,
               },

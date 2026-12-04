@@ -9,6 +9,8 @@ import type {
   OpportunityMatcherResult,
   SkillGapResult,
 } from './types';
+import { STAGES, STREAMS } from '../../guidance/types';
+import type { guidanceContext } from './guidanceContext';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -21,7 +23,7 @@ function hasExactKeys(value: Record<string, unknown>, keys: string[]): boolean {
 }
 
 function isString(value: unknown): value is string {
-  return typeof value === 'string';
+  return typeof value === 'string' && value.length <= 2000;
 }
 
 function isNullableString(value: unknown): value is string | null {
@@ -29,7 +31,7 @@ function isNullableString(value: unknown): value is string | null {
 }
 
 function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(isString);
+  return Array.isArray(value) && value.length <= 40 && value.every(isString);
 }
 
 function isBoundedNumber(value: unknown, min: number, max: number): value is number {
@@ -77,16 +79,18 @@ function validateProject(value: unknown): boolean {
 export function validateCareerDnaV1(value: unknown): string[] {
   const errors: string[] = [];
   if (!isRecord(value)) return ['career_dna must be an object'];
-  if (!hasExactKeys(value, ['schema_version', 'profile', 'academics', 'career_intent', 'constraints', 'skills', 'projects', 'achievements', 'progress', 'source_missing_fields', 'as_of'])) {
+  if (!hasExactKeys(value, ['schema_version', 'profile', 'academics', 'career_intent', 'constraints', 'skills', 'projects', 'achievements', 'progress', 'source_missing_fields', 'as_of', ...(Object.hasOwn(value, 'guidance') ? ['guidance'] : [])])) {
     errors.push('career_dna has missing or unexpected top-level fields');
   }
+  if (Object.hasOwn(value, 'guidance') && !validateGuidanceProfile(value.guidance)) errors.push('guidance is invalid');
   if (value.schema_version !== 'careerdna.v1') errors.push('schema_version must be careerdna.v1');
   if (!isRecord(value.profile) || !hasExactKeys(value.profile, ['display_name', 'is_demo_persona']) || !isNullableString(value.profile.display_name) || typeof value.profile.is_demo_persona !== 'boolean') errors.push('profile is invalid');
   if (!isRecord(value.academics) || !hasExactKeys(value.academics, ['degree', 'branch', 'year_of_study', 'cgpa', 'institution', 'location']) ||
     !isNullableString(value.academics.degree) || !isNullableString(value.academics.branch) ||
     !(value.academics.year_of_study === null || (Number.isInteger(value.academics.year_of_study) && isBoundedNumber(value.academics.year_of_study, 1, 8))) ||
     !isNullableBoundedNumber(value.academics.cgpa, 0, 10) || !isNullableString(value.academics.institution) || !isNullableString(value.academics.location)) errors.push('academics is invalid');
-  if (!isRecord(value.career_intent) || !hasExactKeys(value.career_intent, ['primary_goal', 'target_track_id', 'interests']) ||
+  if (!isRecord(value.career_intent) || !hasExactKeys(value.career_intent, ['primary_goal', 'target_track_id', 'interests', ...(isRecord(value.career_intent) && Object.hasOwn(value.career_intent, 'education_route_id') ? ['education_route_id'] : [])]) ||
+    (Object.hasOwn(value.career_intent, 'education_route_id') && !isNullableString(value.career_intent.education_route_id)) ||
     !isNullableString(value.career_intent.primary_goal) || !isNullableString(value.career_intent.target_track_id) || !isStringArray(value.career_intent.interests)) errors.push('career_intent is invalid');
   if (!isRecord(value.constraints) || !hasExactKeys(value.constraints, ['daily_study_hours', 'weekly_hours_override', 'target_date', 'mode_preferences', 'location_preferences']) ||
     !isNullableBoundedNumber(value.constraints.daily_study_hours, 0, 16) || !isNullableBoundedNumber(value.constraints.weekly_hours_override, 0, 112) ||
@@ -106,7 +110,16 @@ export function isCareerDnaV1(value: unknown): value is CareerDnaV1 {
   return validateCareerDnaV1(value).length === 0;
 }
 
-export function validateCareerDiscoveryResult(value: unknown, options: { allowedTrackIds: string[]; allowedEvidenceRefs: string[] }): value is CareerDiscoveryResult {
+export function validateGuidanceProfile(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, ['stage', 'stream', 'subjects', 'strengths', 'interests', 'budget', ...(Object.hasOwn(value, 'maxYears') ? ['maxYears'] : [])]) &&
+    isOneOf(value.stage, Object.keys(STAGES)) && isOneOf(value.stream, Object.keys(STREAMS)) &&
+    isStringArray(value.subjects) && value.subjects.length <= 20 && isStringArray(value.strengths) && value.strengths.length <= 20 &&
+    isStringArray(value.interests) && value.interests.length <= 20 &&
+    isOneOf(value.budget, ['unspecified', 'cost-sensitive', 'flexible']) &&
+    (!Object.hasOwn(value, 'maxYears') || isBoundedNumber(value.maxYears, 0.5, 20));
+}
+
+export function validateCareerDiscoveryResult(value: unknown, options: { allowedTrackIds: string[]; allowedEvidenceRefs: string[]; expectedRanking?: { id: string; score: number }[] }): value is CareerDiscoveryResult {
   if (!isRecord(value) || !hasExactKeys(value, ['engine', 'status', 'profile_completeness', 'recommendations', 'clarifying_questions', 'summary'])) return false;
   if (value.engine !== 'career_discovery.v1' || !isOneOf(value.status, ['ok', 'needs_more_data']) ||
     !isBoundedNumber(value.profile_completeness, 0, 100) || !Number.isInteger(value.profile_completeness) ||
@@ -118,12 +131,17 @@ export function validateCareerDiscoveryResult(value: unknown, options: { allowed
     if (!isRecord(item) || !hasExactKeys(item, ['track_id', 'rank', 'fit_score', 'confidence', 'fit_summary', 'strengths', 'unknowns', 'experiment', 'evidence_refs'])) return false;
     if (!isString(item.track_id) || !options.allowedTrackIds.includes(item.track_id) || trackIds.has(item.track_id) || !Number.isInteger(item.rank) ||
       !isBoundedNumber(item.rank, 1, 3) || ranks.has(item.rank) || !Number.isInteger(item.fit_score) ||
-      !isBoundedNumber(item.fit_score, 0, 100) || !isOneOf(item.confidence, ['low', 'medium', 'high']) ||
+      !isBoundedNumber(item.fit_score, options.expectedRanking ? -100 : 0, 100) || !isOneOf(item.confidence, ['low', 'medium', 'high']) ||
       !isString(item.fit_summary) || !isStringArray(item.strengths) || !isStringArray(item.unknowns) ||
       !isString(item.experiment) || !isStringArray(item.evidence_refs) ||
       !item.evidence_refs.every((ref) => options.allowedEvidenceRefs.includes(ref))) return false;
     ranks.add(item.rank);
     trackIds.add(item.track_id);
+    if (options.expectedRanking) {
+      const expected = options.expectedRanking[(item.rank as number) - 1];
+      if (!expected || expected.id !== item.track_id || expected.score !== item.fit_score ||
+        !(item.evidence_refs as string[]).includes(`catalog[${item.track_id}]`)) return false;
+    }
   }
   if ([...ranks].some((rank, index) => rank !== index + 1)) return false;
   return true;
@@ -195,7 +213,7 @@ export function validateAdaptiveRoadmapResult(
   const milestoneIds = new Set<string>();
   for (const item of value.milestones) {
     if (!isRecord(item) || !hasExactKeys(item, ['id', 'phase', 'title', 'description', 'target_week_start', 'target_week_end', 'estimated_hours', 'linked_skills', 'completion_check', 'next_action', 'status', 'catalog_refs'])) return false;
-    if (!isString(item.id) || milestoneIds.has(item.id) || !isOneOf(item.phase, ['Foundation', 'Core Engineering', 'Projects & Proof', 'Internship Readiness']) ||
+    if (!isString(item.id) || milestoneIds.has(item.id) || !isOneOf(item.phase, ['Foundation', 'Core Engineering', 'Core Practice', 'Projects & Proof', 'Internship Readiness']) ||
       !isString(item.title) || !isString(item.description) || !Number.isInteger(item.target_week_start) || !isBoundedNumber(item.target_week_start, 1, 260) ||
       !Number.isInteger(item.target_week_end) || !isBoundedNumber(item.target_week_end, item.target_week_start as number, 260) ||
       !isBoundedNumber(item.estimated_hours, 0, 500) || !isStringArray(item.linked_skills) || !item.linked_skills.every((skill) => options.allowedSkillNames.includes(skill)) || !isString(item.completion_check) ||
@@ -363,7 +381,7 @@ const VALID_SAFETY_FLAGS: readonly AgentSafetyFlag[] = [
 const VALID_ACTION_TYPES = ['navigate', 'run_engine', 'create_draft', 'practice_task', 'verify_external'] as const;
 const VALID_ACTION_ROUTES = ['discover', 'roadmap', 'learn', 'projects', 'opportunities', 'profile'] as const;
 
-export function validateCareerAgentResult(value: unknown, options?: { maxActions?: number }): value is CareerAgentResult {
+export function validateCareerAgentResult(value: unknown, options?: { maxActions?: number; allowedEvidenceRefs?: string[]; requireEvidence?: boolean; requiredEvidenceRefs?: string[] }): value is CareerAgentResult {
   const maxActions = options?.maxActions ?? 3;
   if (!isRecord(value) || !hasExactKeys(value, [
     'engine', 'intent', 'answer', 'confidence', 'evidence_refs',
@@ -391,6 +409,12 @@ export function validateCareerAgentResult(value: unknown, options?: { maxActions
     return false;
   }
 
+  if (options?.allowedEvidenceRefs && !value.evidence_refs.every((ref) => options.allowedEvidenceRefs!.includes(ref))) return false;
+  if (options?.requireEvidence && value.evidence_refs.length === 0) return false;
+  const evidenceRefs = value.evidence_refs;
+  if (options?.requiredEvidenceRefs && !options.requiredEvidenceRefs.every((ref) => evidenceRefs.includes(ref))) return false;
+  if (/\b(guaranteed (admission|job|internship)|you (are|will be) (admitted|licensed|hired)|currently hiring|open now|apply by \d|definitely eligible)\b/i.test(value.answer)) return false;
+
   for (const action of value.suggested_actions) {
     if (!isRecord(action) || !hasExactKeys(action, [
       'action_type', 'title', 'description', 'target_route', 'requires_confirmation',
@@ -404,7 +428,43 @@ export function validateCareerAgentResult(value: unknown, options?: { maxActions
     ) {
       return false;
     }
+    if (action.action_type === 'create_draft' && action.requires_confirmation !== true) return false;
   }
 
+  return true;
+}
+
+/** Provider prose may explain supplied evidence; it cannot introduce source links or dates. */
+export function validateGuidanceGrounding(value: unknown, context: ReturnType<typeof guidanceContext>, kind: 'agent' | 'roadmap' | 'discovery'): boolean {
+  if (!isRecord(value)) return false;
+  const text = JSON.stringify(value);
+  const allowedUrls = context.careers.flatMap((career) => [career.resource.url, ...career.routes.map((route) => route.source.url)]);
+  const urls = text.match(/https?:\/\/[^\s"<>]+/g) ?? [];
+  if (urls.some((url) => !allowedUrls.some((allowed) => allowed === url.replace(/[.,;)]$/, '')))) return false;
+  const withoutUrls = text.replace(/https?:\/\/[^\s"<>]+/g, '');
+  if (/\b\d{4}-\d{2}-\d{2}\b|\b(?:guaranteed admission|you (?:are|will be) (?:eligible|admitted|licensed|hired)|eligibility confirmed|alternative route is licen[cs]e.equivalent|currently hiring|open now)\b/i.test(withoutUrls)) return false;
+  if (/₹|\$\s*\d|\b(?:salary|tuition|fees?|scholarship amount)\s*(?:is|of|:)?\s*\d/i.test(withoutUrls)) return false;
+  if (kind === 'discovery') {
+    if (!Array.isArray(value.recommendations)) return false;
+    return value.recommendations.every((item) => {
+      if (!isRecord(item)) return false;
+      const career = context.careers.find((candidate) => candidate.id === item.track_id);
+      return career && item.experiment === `${career.project.title}: ${career.project.task} Deliverable: ${career.project.deliverable}`;
+    });
+  }
+  if (kind === 'agent' && value.intent === 'plan_learning') {
+    if (typeof value.answer !== 'string') return false;
+    const answer = value.answer;
+    if (context.weekly_hours === null) return /budget|capacity|hours/i.test(answer) && /record|set|missing|not recorded|not invent/i.test(answer);
+    if (!context.weekly_actions.every((action) => answer.includes(`${action.hours} hours: ${action.task}`))) return false;
+  }
+  if (kind !== 'roadmap') return true;
+  const career = context.careers.find((item) => item.id === context.selected_career_id);
+  const selectedRoute = career?.routes.find((route) => route.id === context.selected_education_route_id);
+  if (!career || !selectedRoute) return value.status === 'needs_more_data' && Array.isArray(value.milestones) && value.milestones.length === 0;
+  if (value.status === 'needs_more_data') return Array.isArray(value.milestones) && value.milestones.length === 0;
+  if (!Array.isArray(value.planning_assumptions) || !value.planning_assumptions.some((item) => typeof item === 'string' && item.includes(selectedRoute.title) && item.includes(selectedRoute.evaluation.label) && item.includes(selectedRoute.source.url))) return false;
+  if (!Array.isArray(value.milestones) || !value.milestones.some((item) => isRecord(item) && item.title === career.project.title) ||
+    !value.milestones.some((item) => isRecord(item) && typeof item.description === 'string' && item.description.includes(selectedRoute.title))) return false;
   return true;
 }
