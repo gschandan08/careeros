@@ -54,7 +54,24 @@ AI features only run when you explicitly request them. A minimized, action-speci
 
 ## How the project addresses evaluation criteria
 
-We have made concrete improvements for the criteria below. This evidence explains what we built; it is **not a claim of a guaranteed 100% score**. Only the official evaluation can determine a score.
+### Evaluation snapshot
+
+The AI Evaluation screenshot shared by the project owner on **4 December 2026** reports **95.78/100** overall:
+
+| Evaluation category | Reported score |
+| --- | ---: |
+| Code Quality | 86/100 |
+| Security | 98/100 |
+| Efficiency | 100/100 |
+| Testing | 96/100 |
+| Accessibility | 99/100 |
+| Problem Statement Alignment | 99/100 |
+
+Code Quality is the largest numerical improvement area in this snapshot. The score alone does not explain why points were deducted, so use the evaluator's detailed feedback before choosing further changes. These are results from one reported evaluation—not a promise of a repeat score or a guaranteed 100%.
+
+### What we implemented for the criteria
+
+The table below documents the concrete work behind the six categories; it complements, but does not replace, evaluator-specific feedback.
 
 | Criterion | What we implemented |
 | --- | --- |
