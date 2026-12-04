@@ -1,49 +1,108 @@
 # CareerOS
 
-[Open CareerOS on Render](https://careeros-us.onrender.com/) · [Try career discovery](https://careeros-us.onrender.com/#discover)
+**Not sure which way to go next? Explore career options that fit your interests, compare real education routes in India, and turn a choice into practical next steps.**
 
-**Local-first career guidance for Indian students:** discover cross-stream paths, check education routes, and turn a direction into a practical roadmap.
+[Open CareerOS](https://careeros-us.onrender.com/) · [Start the 5-minute Career Finder](https://careeros-us.onrender.com/#discover) · [View the repository](https://github.com/gschandan08/careeros)
+
+CareerOS is a local-first career guidance workspace for students in India. You can start after Class 10, while studying, during vocational training, or after graduation. You do not need to have chosen a stream or a career first.
 
 [MIT License](LICENSE) · [Security policy](SECURITY.md) · [GitHub Security tab](https://github.com/gschandan08/careeros/security)
 
-CareerOS helps Indian students decide what to study after Class 10 and what to do next as their goals change. A student can compare a trade with a degree, a medical route with a related health profession, or a career outside their current stream. An undecided student does not need to pick an engineering track to use the workspace.
+## What you can do
 
-## Try one student journey
+### Find paths to explore in about five minutes
 
-1. Choose **Build Your Personal Career DNA** on the landing page. Start at Class 10 with no stream decided, or choose your current stage and the subjects you actually studied. The app does not infer subject completion from PCM, BiPC, MEC, CEC, HEC or another stream label.
-2. In **Discover**, enter interests and strengths, search for a career, and compare its qualifications and selection rules with another. The **What if I choose a different stream?** tool compares two editable subject combinations against the same route without altering your saved record. The ordering points have explanations; they are not aptitude scores. You can select any career regardless of its rank.
-3. Try **Physician / Medical Doctor**. The **Roadmap** distinguishes the MBBS, entrance, supervised training and registration path from a related associate occupation that does **not** qualify someone to practise as a physician. Select an alternative and reload: the route persists. Compare this with the ITI electrician route, accounting or law; the qualification, exam checkpoints and starter project change.
-4. Open **Learn & Skills** for a role-specific resource and assignment. Log study progress. In **Projects & Proof**, record your own evidence and export a development plan. In **Profile**, draft a CV, practise answering a role-specific interview question and review your portfolio.
-5. In **Opportunities**, follow an official discovery portal or add a posting yourself. Track a deadline, requirements, preparation notes and application stage. The app does not invent vacancies or submit applications. Ask the **AI Career Agent** for next steps; it labels a local fallback when no usable provider is available.
+In **Discover**, choose your current stage and stream, rate eight everyday activities, and optionally add subjects and study preferences. CareerOS gives you three starting matches, explains why they appeared, and shows a main education route, duration, and relevant entrance exams. The finder is a quick first step—not a test you have to pass.
 
-The named Arjun engineering demo and the detailed technology education explorer remain available. A demo is not a requirement for using the app. Light/dark theme, keyboard navigation and local JSON backup/restore are retained.
+### Compare careers and study routes
 
-## How recommendations and progress work
+Browse **29 career options across 18 domains**, including technology, healthcare, science, finance, law, design, education, public service, agriculture, hospitality, aviation, and skilled trades. Compare routes and their subject requirements, exams, qualifications, and official reference links. If you are deciding what to study after Class 10, use **What if I choose a different stream?** to compare subject combinations without changing your saved profile.
 
-- `src/guidance/catalog-*.ts` contains 29 careers across 18 domains and 64 route choices, including qualifications, alternative routes, official links, practice resources and projects. `catalog.ts` indexes stable IDs. An example programme is not a universal admissions rule. See the [education source policy](docs/SOURCE_POLICY.md).
-- `engine.ts` ranks exploration choices by declared interests, strengths, subjects, route evidence and study horizon. Costs are not inferred from a student's budget. The separate route evaluator reports missing information, prior education, direction changes and selection checks. It cannot certify admission or licensure.
-- `plans.ts`, `materials.ts`, `practice.ts` and `progress.ts` turn a goal into sequenced learning and portfolio work. A change of goal or route preserves custom milestones and archives started work under stable IDs so it can be restored. Preparation hours are not the time it takes to earn a degree.
-- `CareerDNAContext.tsx`, `utils/careerDnaTransitions.ts` and `utils/storage.ts` share the profile across the eight blocks. The original `careeros_career_dna_v1` storage key and four engineering goal IDs are retained. No account or database migration is required. Clearing site data or changing browser/origin can lose access: export a backup first.
-- `src/services/ai/` implements the five versioned engines for discovery, roadmaps, skills, opportunity matching and chat. `server/` serves the built app and a bounded, same-origin AI proxy. Admission decisions and application submissions are not delegated to a model. See [AI configuration and privacy](AI_INTEGRATION.md) and the [three-repository benchmark](docs/BENCHMARK.md).
+### Make a plan that follows your direction
 
-## Run locally
+Choose a goal to get a connected roadmap, learning suggestions, and a small role-related project to try. Education routes can include multiple stages—such as school, a degree or trade qualification, further study, and possible work exits—without assuming that every student follows the same path. Changing a goal preserves completed progress where possible.
 
-Use Node 22.12+ (CI uses Node 22) or Node 24 and the checked-in npm lockfile. No API key is needed for guidance, tracking, or the test suite.
+### Keep your work and next steps together
+
+Use **Learn & Skills** to record study progress; **Projects & Proof** to collect portfolio evidence; **Opportunities** to track listings you find; and **Career Profile** to prepare a résumé and practise interview answers. Opportunity tracking does not invent openings or submit applications for you.
+
+### Ask for optional AI help
+
+The AI Career Agent and other AI explanations are optional. Core discovery, route checks, and planning still work without an AI provider. When AI is configured and you choose to use it, the app sends the limited context needed for that action to the server-side provider. If AI is unavailable, CareerOS labels its local fallback. AI does not decide admission or professional eligibility.
+
+## Built for different Indian starting points
+
+CareerOS supports eight education stages—from completed Class 10 through Intermediate, diploma, ITI/vocational training, undergraduate and postgraduate study, research, and working professionals—and eleven stream choices, including **Undecided** and **Another combination**. A stream label does not prove which subjects you studied: enter your actual subjects so route checks can be more useful.
+
+Recommendations are **exploration ordering**, based on information you provide. They are not an aptitude test, admission decision, promise of a job, or professional registration assessment. Eligibility and selection requirements vary by institution and year; check the linked official source before making a decision. Read the [education source policy](docs/SOURCE_POLICY.md) for how routes and sources are represented.
+
+## Your information and privacy
+
+Your Career DNA and progress are saved in browser storage on your device; you do not need to create an account. Use the app's backup/export option before clearing browser data or moving to a different browser or device. Local browser storage is not an encrypted vault.
+
+AI features only run when you explicitly request them. A minimized, action-specific profile snapshot and relevant text may then be sent to the configured provider; do not include passwords, API keys, or confidential personal information. See [AI configuration and privacy](AI_INTEGRATION.md) for details.
+
+## Technology stack
+
+| Area | Technologies |
+| --- | --- |
+| User interface | React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide React |
+| Career guidance | Deterministic TypeScript catalogue, ranking, route evaluation, and progress planning |
+| Server and optional AI | Node.js 22 HTTP server, same-origin AI proxy, schema-validated AI engines with local fallbacks |
+| Automated tests | Vitest, Playwright, and axe-core accessibility checks |
+| Code quality and delivery | Oxlint, TypeScript build checks, npm audit, GitHub Actions, Docker, and Render |
+
+## Tests and quality checks
+
+The project includes **246 unit and integration tests** and **18 browser journeys**. The Playwright suite checks real app flows on mobile and desktop and runs axe checks tagged for WCAG 2.0, 2.1, and 2.2 A/AA. These automated checks are useful safeguards, but do not replace testing with assistive technologies and people who use them.
+
+Run the same checks locally:
 
 ```sh
 npm ci
+npm run lint -- --deny-warnings
 npm test
-npm run lint
 npm run build
-npx playwright install chromium  # on minimal Linux: install --with-deps chromium
+npx playwright install chromium
 npm run test:e2e
+npm audit --audit-level=high
+```
+
+GitHub Actions runs dependency audit, lint, unit/integration tests, production build, and Chromium browser/accessibility tests for pushes to `main` and pull requests targeting `main`.
+
+## Run CareerOS locally
+
+Use Node.js 22.12+ and npm. No API key is needed for the deterministic guidance features or tests.
+
+```sh
+npm ci
+```
+
+For the full development app, run the server and Vite in separate terminals:
+
+```sh
+# Terminal 1: app server and optional AI proxy (default port 8787)
+npm run server
+
+# Terminal 2: Vite development site (default port 5173)
+npm run dev
+```
+
+Open the local Vite URL shown in the terminal. Optional AI credentials belong only in a private server-side `.env` file or the host's environment settings; never use a `VITE_` prefix for secrets and never commit populated credentials. See `.env.example` and [AI integration setup](AI_INTEGRATION.md).
+
+To build and run the production server locally:
+
+```sh
+npm run build
 PORT=8080 npm start
 ```
 
-Open `http://localhost:8080/`. For development, run `npm run dev` and `npm run server` in separate terminals; Vite proxies API requests to port 8787. The production Node process serves `dist/`, `/health` and `/api/careeros/engine` on one origin. Chromium tests run against the production build with provider keys disabled. CI also runs `npm audit --audit-level=high`.
+Then open `http://localhost:8080/`.
 
-## Deploy and interpret results
+## Deployment
 
-Keep the existing Render service on `main`. In native Node mode use `npm ci && npm run build` and `npm start`; the existing multi-stage Dockerfile is also supported. The server honours Render's `PORT`. Hashed assets are immutable; HTML and the theme bootstrap revalidate. A push may trigger a rebuild if auto-deploy is enabled. No new provider secret or database is required. A `/health` response reports configuration, **not** provider quota or successful inference.
+The live app is hosted on Render: [careeros-us.onrender.com](https://careeros-us.onrender.com/). The server honours Render's `PORT`; the repository supports native Node builds and its existing Dockerfile. A deployment does not require a new database or AI key for the core guidance features. Optional AI requires a compatible provider configuration. The `/health` endpoint reports configuration only—it does not prove the provider has available quota or that inference will succeed.
 
-Profile records and backups are local, not encrypted vaults. Voluntary AI actions transmit a minimized snapshot and action-specific text; do not enter confidential details in free text. Opportunities are directories, user-entered records or clearly labelled samples. Reminders appear in the workspace, not by email or push. Fit/readiness signals and interview structure feedback are coaching tools, not validated psychometrics or employer assessments. WCAG-tagged automated checks do not replace testing with assistive technology.
+## Contributing and security
+
+Please open an issue or pull request for bugs, usability improvements, accessibility findings, or new route sources. Keep sourced education information clearly attributed and do not present route examples as universal admission rules. See the [security policy](SECURITY.md) before reporting a vulnerability.
