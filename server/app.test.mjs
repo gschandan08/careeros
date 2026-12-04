@@ -137,6 +137,7 @@ describe('CareerOS HTTP application', () => {
 
     const themeScript = await fetch(`${appUrl}/theme-init.js`);
     expect(themeScript.status).toBe(200);
+    expect(themeScript.headers.get('cache-control')).toBe('no-cache');
     expect(themeScript.headers.get('content-type')).toContain('javascript');
   });
 

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { dirname, extname, resolve, sep } from 'node:path';
+import { requestProtocol, securityHeaders } from './httpHeaders.mjs';
+import { serveStatic } from './staticFiles.mjs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENGINE_CONFIG } from './enginePrompts.mjs';
 import { sanitizeEngineInput, sanitizeRepairRequest } from './inputSanitizer.mjs';
@@ -11,66 +12,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = resolve(__dirname, '../dist');
 const BODY_LIMIT = 128 * 1024;
 
-const MIME_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.map': 'application/json; charset=utf-8',
-};
-
-const APP_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
-].join('; ');
-
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function requestProtocol(req, trustProxyHeaders) {
-  if (trustProxyHeaders) {
-    const forwardedProtocol = String(req.headers['x-forwarded-proto'] ?? '')
-      .split(',')[0]
-      .trim()
-      .toLowerCase();
-    if (forwardedProtocol === 'http' || forwardedProtocol === 'https') return forwardedProtocol;
-  }
-  return req.socket.encrypted ? 'https' : 'http';
-}
-
-function securityHeaders(req, contentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'", trustProxyHeaders = false) {
-  const headers = {
-    'content-security-policy': contentSecurityPolicy,
-    'x-content-type-options': 'nosniff',
-    'x-frame-options': 'DENY',
-    'referrer-policy': 'strict-origin-when-cross-origin',
-    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-  };
-  if (requestProtocol(req, trustProxyHeaders) === 'https') {
-    headers['strict-transport-security'] = 'max-age=31536000; includeSubDomains';
-  }
-  return headers;
 }
 
 function isSameOrigin(req, origin, trustProxyHeaders) {
@@ -129,61 +72,6 @@ async function readJson(req) {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
     throw Object.assign(new Error('Invalid JSON body'), { statusCode: 400 });
-  }
-}
-
-async function serveStatic(req, res, pathname, trustProxyHeaders, distDir = DIST_DIR) {
-  let decodedPath;
-
-  try {
-    decodedPath = decodeURIComponent(pathname);
-  } catch {
-    res.writeHead(400, securityHeaders(req, undefined, trustProxyHeaders));
-    return res.end('Bad request');
-  }
-
-  const relativePath = decodedPath.replace(/^\/+/, '');
-  let filePath = resolve(distDir, relativePath || 'index.html');
-
-  if (filePath !== distDir && !filePath.startsWith(distDir + sep)) {
-    res.writeHead(403, securityHeaders(req, undefined, trustProxyHeaders));
-    return res.end('Forbidden');
-  }
-
-  try {
-    let content;
-
-    try {
-      content = await readFile(filePath);
-    } catch (error) {
-      // Missing frontend routes should load the React application.
-      // Missing asset files should remain genuine 404s.
-      if (extname(decodedPath)) throw error;
-
-      filePath = resolve(distDir, 'index.html');
-      content = await readFile(filePath);
-    }
-
-    const extension = extname(filePath).toLowerCase();
-    const isHtml = extension === '.html';
-
-    res.writeHead(200, {
-      ...securityHeaders(req, isHtml ? APP_CSP : "default-src 'none'; frame-ancestors 'none'", trustProxyHeaders),
-      'content-type': MIME_TYPES[extension] ?? 'application/octet-stream',
-      'cache-control': isHtml
-        ? 'no-cache'
-        : 'public, max-age=31536000, immutable',
-    });
-
-    if (req.method === 'HEAD') return res.end();
-
-    return res.end(content);
-  } catch {
-    res.writeHead(404, {
-      ...securityHeaders(req, undefined, trustProxyHeaders),
-      'content-type': 'text/plain; charset=utf-8',
-    });
-    return res.end('Not found');
   }
 }
 
@@ -261,7 +149,9 @@ export function createCareerOsServer({
       return res.end();
     }
 
-    const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+    let pathname;
+    try { pathname = new URL(req.url ?? '/', 'http://localhost').pathname; }
+    catch { return reply(req, res, 400, { error: 'Invalid request URL' }, origin, trustProxyHeaders); }
 
     if (req.method === 'GET' && pathname === '/health') {
       return reply(
@@ -312,7 +202,7 @@ export function createCareerOsServer({
 
       const contentType = req.headers['content-type'] ?? '';
 
-      if (!contentType.toLowerCase().includes('application/json')) {
+      if (contentType.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
         return reply(
           req,
           res,
