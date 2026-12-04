@@ -6,11 +6,17 @@ import {
   CheckCircle2,
   Clock,
   FolderGit2,
+  GraduationCap,
   Map,
   UserCheck,
 } from 'lucide-react';
 import { ReadinessGauge } from '../components/charts/ReadinessGauge';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
+import {
+  getIndiaPathway,
+  getStageProgressStatus,
+  resolvePathwaySelection,
+} from '../data/indiaPathways';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import type { AppRoute } from '../types/career';
 import { buildTodayStudyPlan, estimateWeeksToComplete } from '../utils/careerCalculations';
@@ -29,6 +35,17 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
   const estWeeks = estimateWeeksToComplete(remainingHours, dna.dailyStudyHours);
   const todayPlan = buildTodayStudyPlan(dna);
   const trackedAppsCount = Object.keys(dna.applicationTracker ?? {}).length;
+  const pathwaySelection = resolvePathwaySelection(dna);
+  const activePathway = getIndiaPathway(pathwaySelection.routeId);
+  const currentStageIdx = Math.max(
+    0,
+    activePathway.stages.findIndex((s) => s.id === pathwaySelection.currentStageId)
+  );
+  const targetStageIdx = Math.max(
+    currentStageIdx,
+    activePathway.stages.findIndex((s) => s.id === pathwaySelection.targetStageId)
+  );
+  const currentStage = activePathway.stages[currentStageIdx] ?? activePathway.stages[0];
   const hasPersonalContact = Boolean(
     dna.personalDetails?.email || dna.personalDetails?.githubUrl || dna.personalDetails?.location
   );
@@ -99,6 +116,69 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <Card className="p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <GraduationCap className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                    Post-10th India Academic &amp; Career Pathway
+                  </h2>
+                </div>
+                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  {activePathway.title}
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => onNavigate('roadmap')}>
+                Open Full Pathway &amp; Exams
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-1.5">
+              {activePathway.stages.map((stage, idx) => {
+                const status = getStageProgressStatus(idx, currentStageIdx, targetStageIdx);
+                const tone =
+                  status === 'completed'
+                    ? 'emerald'
+                    : status === 'current'
+                      ? 'blue'
+                      : 'slate';
+                return (
+                  <div key={stage.id} className="flex items-center gap-1.5">
+                    <Badge tone={tone}>
+                      {status === 'completed' && <CheckCircle2 className="h-3 w-3" />}
+                      {stage.shortLabel}
+                      {status === 'current' ? ' · Now' : ''}
+                    </Badge>
+                    {idx < activePathway.stages.length - 1 && (
+                      <ArrowRight className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-3.5 grid gap-2.5 border-t border-zinc-200 pt-3 text-xs sm:grid-cols-2 dark:border-zinc-800">
+              <div>
+                <span className="font-medium text-zinc-500 dark:text-zinc-400">
+                  Next Key Exam ({currentStage.shortLabel}):{' '}
+                </span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                  {currentStage.entranceExams[0]?.name ?? 'See full roadmap'}
+                </span>
+              </div>
+              <div>
+                <span className="font-medium text-zinc-500 dark:text-zinc-400">
+                  Internship / Job Exit:{' '}
+                </span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                  {currentStage.jobExitPoints[0]?.label ?? 'See full roadmap'}
+                </span>
+              </div>
+            </div>
+          </Card>
+
           <Card className="p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>

@@ -103,6 +103,7 @@ export function LandingPage({
         <div className="max-w-3xl space-y-6">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="blue">Career Operating System</Badge>
+            <Badge tone="slate">Post-10th India Pathway · 10th → B.Tech → M.Tech → PhD</Badge>
             <Badge tone="slate">
               <Database className="h-3 w-3" />
               Local-First Career DNA
@@ -118,9 +119,11 @@ export function LandingPage({
           </h1>
 
           <p className="text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
-            CareerOS unifies career discovery, adaptive roadmaps, skill-gap analysis, project
-            proof, opportunity tracking, professional identity, and an AI Career Agent through one
-            shared <strong className="font-medium text-zinc-900 dark:text-zinc-100">Career DNA</strong>{' '}
+            Built for Indian students from Class 10 through Intermediate/Diploma, entrance exams
+            (JEE, EAPCET, ECET, GATE), B.Tech/UG internships &amp; job exits, M.Tech, and PhD.
+            CareerOS connects academic pathways, skill gaps, projects, opportunities, and an AI
+            Career Agent through one shared{' '}
+            <strong className="font-medium text-zinc-900 dark:text-zinc-100">Career DNA</strong>{' '}
             stored privately in your browser.
           </p>
 

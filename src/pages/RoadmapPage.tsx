@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
+import { IndiaCareerPathway } from '../components/roadmap/IndiaCareerPathway';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { analyzeSkillGaps, architectRoadmap } from '../services/ai/engines';
 import type { AdaptiveRoadmapResult, EngineRun } from '../services/ai/types';
@@ -141,6 +142,8 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
         }
       />
       <AiDataNotice />
+
+      <IndiaCareerPathway onNavigate={onNavigate} />
 
       <Card className="p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-3">

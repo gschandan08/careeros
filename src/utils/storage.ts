@@ -4,7 +4,9 @@ import {
   DEFAULT_LEARNING_MODULES,
   getMilestonesForTrack,
 } from '../data/demoPersona';
+import { INDIA_PATHWAY_ROUTES } from '../data/indiaPathways';
 import type {
+  AcademicPathwaySelection,
   AchievementItem,
   ActivityLogItem,
   AgentActionSuggestion,
@@ -13,6 +15,8 @@ import type {
   ApplicationTrackEntry,
   AppRoute,
   CareerDNA,
+  IndiaPathwayId,
+  IndiaStageId,
   LearningModule,
   LearningStatus,
   MilestonePhase,
@@ -89,6 +93,9 @@ const VALID_WORK_MODES = new Set<WorkModePreference>([
   'onsite',
   'flexible',
 ]);
+const VALID_PATHWAY_ROUTE_IDS = new Set<IndiaPathwayId>(
+  INDIA_PATHWAY_ROUTES.map((route) => route.id)
+);
 const VALID_ROUTES = new Set<AppRoute>([
   'landing',
   'onboarding',
@@ -435,6 +442,31 @@ function sanitizeStringRecord(raw: unknown): Record<string, string> {
   return result;
 }
 
+function sanitizePathwaySelection(raw: unknown): AcademicPathwaySelection | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  if (typeof raw.routeId !== 'string' || !VALID_PATHWAY_ROUTE_IDS.has(raw.routeId as IndiaPathwayId)) {
+    return undefined;
+  }
+  const route = INDIA_PATHWAY_ROUTES.find((item) => item.id === raw.routeId);
+  if (!route) return undefined;
+  const validStageIds = new Set<IndiaStageId>(route.stages.map((s) => s.id));
+  const currentStageId =
+    typeof raw.currentStageId === 'string' && validStageIds.has(raw.currentStageId as IndiaStageId)
+      ? (raw.currentStageId as IndiaStageId)
+      : route.stages[0].id;
+  const rawTarget =
+    typeof raw.targetStageId === 'string' && validStageIds.has(raw.targetStageId as IndiaStageId)
+      ? (raw.targetStageId as IndiaStageId)
+      : route.defaultTargetStageId;
+  const currentIdx = route.stages.findIndex((s) => s.id === currentStageId);
+  const targetIdx = route.stages.findIndex((s) => s.id === rawTarget);
+  return {
+    routeId: route.id,
+    currentStageId,
+    targetStageId: targetIdx < currentIdx ? currentStageId : rawTarget,
+  };
+}
+
 export function sanitizeCareerDNA(raw: unknown): CareerDNA {
   if (!isPlainObject(raw)) {
     return ARJUN_DEMO_PERSONA;
@@ -494,6 +526,7 @@ export function sanitizeCareerDNA(raw: unknown): CareerDNA {
             ? ARJUN_DEMO_PERSONA.academic.institution
             : '',
     },
+    pathway: sanitizePathwaySelection(raw.pathway),
     personalDetails: sanitizePersonalDetails(raw.personalDetails),
     interests:
       Array.isArray(raw.interests)

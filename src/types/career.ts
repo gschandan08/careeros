@@ -115,6 +115,32 @@ export interface AcademicBackground {
   institution: string;
 }
 
+export type IndiaPathwayId =
+  | 'pcm-btech'
+  | 'diploma-btech'
+  | 'bsc-bca-mca'
+  | 'non-pcm-tech';
+
+export type IndiaStageId =
+  | 'class-10'
+  | 'intermediate-pcm'
+  | 'polytechnic-diploma'
+  | 'intermediate-general'
+  | 'ug-btech'
+  | 'ug-btech-lateral'
+  | 'ug-bsc-bca'
+  | 'ug-interdisciplinary'
+  | 'pg-mtech'
+  | 'pg-mca'
+  | 'pg-bridge'
+  | 'phd';
+
+export interface AcademicPathwaySelection {
+  routeId: IndiaPathwayId;
+  currentStageId: IndiaStageId;
+  targetStageId: IndiaStageId;
+}
+
 export type WorkModePreference = 'remote' | 'hybrid' | 'onsite' | 'flexible';
 
 export interface PersonalDetails {
@@ -203,6 +229,7 @@ export interface CareerDNA {
   onboardingCompleted: boolean;
   name: string;
   academic: AcademicBackground;
+  pathway?: AcademicPathwaySelection;
   personalDetails?: PersonalDetails;
   interests: string[];
   primaryGoal: string;

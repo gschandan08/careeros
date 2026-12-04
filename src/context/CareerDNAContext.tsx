@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createBlankCareerDNA } from '../data/demoPersona';
 import { CareerDNAContext } from '../hooks/useCareerDNA';
 import type {
+  AcademicPathwaySelection,
   AchievementItem,
   ActivityLogItem,
   AgentMessage,
@@ -32,6 +33,7 @@ import {
   applyMilestoneDeletion,
   applyMilestoneStatusChange,
   applyOnboardingTransition,
+  applyPathwaySelectionUpdate,
   applyProjectAddition,
   applyProjectDeletion,
   applyProjectUpdate,
@@ -62,6 +64,7 @@ export interface CareerDNAContextValue {
   opportunityMatches: ReturnType<typeof computeOpportunityMatches>;
   completeOnboarding: (payload: OnboardingPayload) => void;
   updateBasicProfile: (updates: BasicProfileUpdate) => void;
+  updatePathwaySelection: (updates: Partial<AcademicPathwaySelection>) => void;
   selectTargetTrack: (trackId: string, updateGoalToo?: boolean) => void;
   upsertSkill: (skill: SkillUpsertPayload) => void;
   removeSkill: (skillId: string) => void;
@@ -140,6 +143,17 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
         (prev) => applyBasicProfileUpdate(prev, updates),
         'Updated Career DNA personal details',
         'profile'
+      );
+    },
+    [mutateDNA]
+  );
+
+  const updatePathwaySelection = useCallback(
+    (updates: Partial<AcademicPathwaySelection>) => {
+      mutateDNA(
+        (prev) => applyPathwaySelectionUpdate(prev, updates),
+        'Updated India Post-10th academic pathway',
+        'roadmap'
       );
     },
     [mutateDNA]
@@ -435,6 +449,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
       opportunityMatches,
       completeOnboarding,
       updateBasicProfile,
+      updatePathwaySelection,
       selectTargetTrack,
       upsertSkill,
       removeSkill,
@@ -467,6 +482,7 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
       opportunityMatches,
       completeOnboarding,
       updateBasicProfile,
+      updatePathwaySelection,
       selectTargetTrack,
       upsertSkill,
       removeSkill,

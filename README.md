@@ -2,7 +2,7 @@
 
 > **"Your career isn't a checklist. It's a system."**
 
-CareerOS is an AI-powered, local-first career operating system built for Indian engineering students (PromptWars × InTheLoop). It unifies career discovery, adaptive roadmaps, skill-gap auditing, portfolio proof, opportunity tracking, professional identity, and an AI Career Agent through one shared **Career DNA** stored privately in your browser.
+CareerOS is an AI-powered, local-first career operating system built for Indian students from **Class 10 through Intermediate/Diploma, B.Tech/UG, internships & job exits, M.Tech/MS, and PhD** (PromptWars × InTheLoop). It unifies Post-10th academic pathway planning, career discovery, adaptive roadmaps, skill-gap auditing, portfolio proof, opportunity tracking, professional identity, and an AI Career Agent through one shared **Career DNA** stored privately in your browser.
 
 ---
 
@@ -13,11 +13,16 @@ CareerOS is an AI-powered, local-first career operating system built for Indian 
 - Supports full **JSON export / import** (with strict validation & sanitization) and safe demo/blank profile resets.
 - **Honest data boundary:** CareerOS stores the profile and chat locally. When a user runs an AI action, only the fields needed for that action and its prompt context are sent to the server-configured provider. Email, phone, display name, bio, and social/portfolio URLs are excluded from the normalized profile snapshot. The provider's retention policies still apply; the app discloses this next to AI actions.
 
-### 2. Minimalist Design & Light / Dark Theme Switching
+### 2. Interactive Post-10th India Academic & Career Pathway
+- Directly maps the end-to-end Indian student journey from **Class 10 → Intermediate (MPC/PCM) or Polytechnic Diploma → Undergraduate (B.Tech / B.E. / BCA / B.Sc CS / Interdisciplinary) → Postgraduate (M.Tech / MS / MCA) → Doctoral Research (PhD)**.
+- Supports 4 switchable post-10th routes (`pcm-btech`, `diploma-btech`, `bsc-bca-mca`, `non-pcm-tech`) with persistent **"Where I am right now"** and **"Planned academic horizon"** controls saved to Career DNA.
+- Every stage surfaces **Important Entrance Exams** (JEE Main/Advanced, TS/AP EAPCET, BITSAT, POLYCET, ECET, NIMCET, GATE, GRE, UGC-NET/IIT PhD screening), **Internship Windows**, and **Job Exit / Career Off-Ramp Points**, with one-click milestone addition straight into the student's adaptive roadmap.
+
+### 3. Minimalist Design & Light / Dark Theme Switching
 - Clean, monochrome-first zinc surface system with restrained indigo accent (`#4f46e5`) and crisp 1px hairline borders.
 - Instant **Light / Dark theme toggle** available on both the Landing Page and the workspace top bar, persisted in `careeros_theme_v1` via an external same-origin bootstrap script (`public/theme-init.js`) so the server enforces a strict Content-Security-Policy (`script-src 'self'` without `'unsafe-inline'`).
 
-### 3. Five Schema-Validated AI Intelligence Engines
+### 4. Five Schema-Validated AI Intelligence Engines
 All five engines run through the Cloud Run-ready server proxy (`/api/careeros/engine`) using an OpenAI-compatible Chat Completions API. The default is `gpt-6-luna`, and the API URL and model are configurable. Strict client-side schema & semantic validation, one repair attempt, bounded completion-token budgets, and grounded deterministic fallbacks remain in place when offline or unconfigured:
 
 | Engine ID | Module | Grounding & Honesty Rules |
@@ -33,10 +38,10 @@ All five engines run through the Cloud Run-ready server proxy (`/api/careeros/en
 ## Workspace Modules (10 Screens)
 
 1. **Landing Page** — Product architecture overview, light/dark toggle, and quick entry into custom onboarding, demo mode, or any module.
-2. **Onboarding** — 3-step wizard capturing personal details, academics, interests, target track, initial skills, and daily study budget.
-3. **Overview Dashboard** — Career Readiness gauge, Today's Study Plan generated from daily hours + active milestones, priority skill gaps, next step CTA, and recent Career DNA updates.
+2. **Onboarding** — 3-step wizard supporting students from Class 10, Intermediate (PCM/BiPC/Commerce), Polytechnic Diploma, B.Tech/UG, M.Tech/MCA, and PhD, capturing personal details, academics, interests, target track, initial skills, and daily study budget.
+3. **Overview Dashboard** — Post-10th India Pathway progress bar (showing completed stages, current stage, next key exam, and job exit), Career Readiness gauge, Today's Study Plan, priority skill gaps, next step CTA, and recent Career DNA updates.
 4. **Discover** — Interactive Career Clarity Quiz, 4-track comparison, and AI Career Discovery (`career_discovery.v1`) with one-click track switching.
-5. **Roadmap** — Phased milestone tracker, target-date feasibility check, custom milestone add/delete, and AI Adaptive Roadmap (`roadmap_architect.v1`).
+5. **Roadmap** — Interactive **Post-10th India Education-to-Career Pathway** (streams, entrance exams, internship windows, and job exit off-ramps) paired with the phased milestone tracker, target-date feasibility check, custom milestone add/delete, and AI Adaptive Roadmap (`roadmap_architect.v1`).
 6. **Learn & Skills** — AI Skill Gap Analyzer (`skill_gap.v1`), self-reported proficiency sliders, custom skills, and structured study module logging.
 7. **Projects** — Portfolio CRUD with repository/demo links, proof notes, and matched project ideas tailored to your active skill gaps.
 8. **Opportunities** — AI Opportunity Matcher (`opportunity_matcher.v1`), honest Demo Sample boundary, personal opportunity logging, and application pipeline status tracker (`Saved`, `Preparing`, `Applied`, `Interviewing`, `Offer`, `Archived`).
@@ -45,7 +50,7 @@ All five engines run through the Cloud Run-ready server proxy (`/api/careeros/en
 
 ## Hackathon Problem Fit & Assumptions
 
-**Chosen focus:** CareerOS addresses the fragmented career-planning journey for Indian engineering students who need to connect interests, current skills, realistic study time, portfolio evidence, and internship preparation. The product is a personal career operating system—not a job board and not an employment guarantee.
+**Chosen focus:** CareerOS directly addresses the PromptWars problem statement: Indian students face fragmented guidance from Class 10 stream selection ("MPC vs Polytechnic vs non-PCM") through entrance exams, college skill gaps, internship windows, job-exit decisions, and postgraduate/research paths (M.Tech, MS, PhD). The product is a personal career operating system—not a job board and not an employment guarantee.
 
 **Approach and logic:** A single versioned Career DNA snapshot connects five focused AI engines. Deterministic calculations continue to power readiness, track-fit baselines, study budgets, and offline responses. AI can explain and propose changes, but each response is checked against engine contracts and application-level rules before it is shown. Completed progress remains controlled by the student.
 

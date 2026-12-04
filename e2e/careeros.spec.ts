@@ -145,3 +145,31 @@ test('student can validate, escape, and create a project in the accessible modal
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Distributed Rate Limiter' })).toBeVisible();
 });
+
+test('student can explore Post-10th India Pathway stages, exams, job exits, and persist selections', async ({ page }) => {
+  await page.goto('/#dashboard');
+  await expect(page.getByRole('heading', { name: 'Post-10th India Academic & Career Pathway' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Open Full Pathway & Exams' }).click();
+  await expect(page.getByRole('heading', { name: /10th → Intermediate \(PCM \/ MPC\) → B\.Tech → M\.Tech → PhD/i })).toBeVisible();
+
+  // Switch planned academic horizon to PhD and verify stage inspection
+  await page.getByLabel('Planned academic horizon').selectOption('phd');
+  await page.getByRole('button', { name: /M\.Tech \/ MS/i }).click();
+  await expect(page.getByRole('heading', { name: /Stage 4: Postgraduate Specialization/i })).toBeVisible();
+  await expect(page.getByText(/Unlocks: IITs, IISc Bengaluru, NITs/i)).toBeVisible();
+  await expect(page.getByText(/Specialized Industry \/ R&D Job Exit/i)).toBeVisible();
+
+  // Add the stage milestone directly into Roadmap and verify localStorage persistence across reload
+  await page.getByRole('button', { name: 'Add Stage Milestone' }).click();
+  await expect(page.getByRole('button', { name: 'Added to Roadmap' })).toBeDisabled();
+
+  await page.reload();
+  await expect(page.getByLabel('Planned academic horizon')).toHaveValue('phd');
+  await expect(page.getByText('Plan GATE CS/DA Core Subjects & Shortlist M.Tech / MS Specializations')).toBeVisible();
+
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+});

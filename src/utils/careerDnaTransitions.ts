@@ -4,7 +4,13 @@ import {
   DEFAULT_LEARNING_MODULES,
   getMilestonesForTrack,
 } from '../data/demoPersona';
+import {
+  getIndiaPathway,
+  inferPathwayFromAcademic,
+  resolvePathwaySelection,
+} from '../data/indiaPathways';
 import type {
+  AcademicPathwaySelection,
   AchievementItem,
   AgentMessage,
   ApplicationStatus,
@@ -106,6 +112,13 @@ export function applyOnboardingTransition(prev: CareerDNA, payload: OnboardingPa
       cgpa: payload.cgpa,
       institution: payload.institution.trim() || '',
     },
+    pathway: inferPathwayFromAcademic({
+      degree: payload.degree,
+      branch: payload.branch,
+      year: payload.year,
+      cgpa: payload.cgpa,
+      institution: payload.institution.trim() || '',
+    }),
     personalDetails: {
       ...(wasDemo ? {} : prev.personalDetails),
       ...payload.personalDetails,
@@ -139,6 +152,44 @@ export function applyBasicProfileUpdate(prev: CareerDNA, updates: BasicProfileUp
     personalDetails: updates.personalDetails
       ? { ...(prev.personalDetails ?? {}), ...updates.personalDetails }
       : prev.personalDetails,
+  };
+}
+
+export function applyPathwaySelectionUpdate(
+  prev: CareerDNA,
+  updates: Partial<AcademicPathwaySelection>
+): CareerDNA {
+  const current = resolvePathwaySelection(prev);
+  const nextRouteId = updates.routeId ?? current.routeId;
+  const route = getIndiaPathway(nextRouteId);
+  const validStageIds = new Set(route.stages.map((s) => s.id));
+
+  const nextCurrentStageId =
+    updates.currentStageId && validStageIds.has(updates.currentStageId)
+      ? updates.currentStageId
+      : validStageIds.has(current.currentStageId)
+        ? current.currentStageId
+        : route.stages[0].id;
+
+  const requestedTargetStageId =
+    updates.targetStageId && validStageIds.has(updates.targetStageId)
+      ? updates.targetStageId
+      : updates.routeId && updates.routeId !== current.routeId
+        ? route.defaultTargetStageId
+        : validStageIds.has(current.targetStageId)
+          ? current.targetStageId
+          : route.defaultTargetStageId;
+
+  const currentIdx = route.stages.findIndex((s) => s.id === nextCurrentStageId);
+  const targetIdx = route.stages.findIndex((s) => s.id === requestedTargetStageId);
+
+  return {
+    ...prev,
+    pathway: {
+      routeId: route.id,
+      currentStageId: nextCurrentStageId,
+      targetStageId: targetIdx < currentIdx ? nextCurrentStageId : requestedTargetStageId,
+    },
   };
 }
 

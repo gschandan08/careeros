@@ -272,15 +272,20 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                 </div>
                 <div>
                   <label htmlFor="onb-degree" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Degree
+                    Education Stage / Degree
                   </label>
                   <select id="onb-degree" value={degree} onChange={(e) => setDegree(e.target.value)} className={INPUT_CLASS}>
+                    <option value="Class 10">Class 10 (Board / Stream Selection)</option>
+                    <option value="Intermediate (PCM / MPC)">Intermediate (11th–12th · PCM / MPC)</option>
+                    <option value="Intermediate (BiPC / Commerce)">Intermediate (11th–12th · BiPC / Commerce)</option>
+                    <option value="Polytechnic Diploma">Polytechnic Diploma (3-Year)</option>
                     <option value="B.Tech">B.Tech</option>
                     <option value="B.E.">B.E.</option>
                     <option value="B.Sc">B.Sc</option>
                     <option value="BCA">BCA</option>
                     <option value="M.Tech">M.Tech</option>
                     <option value="MCA">MCA</option>
+                    <option value="PhD">PhD / Doctoral Research</option>
                   </select>
                 </div>
                 <div>
@@ -301,6 +306,9 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     Year of Study
                   </label>
                   <select id="onb-year" value={year} onChange={(e) => setYear(e.target.value)} className={INPUT_CLASS}>
+                    <option value="Class 10">Class 10</option>
+                    <option value="Class 11">Class 11 / Inter 1st Year</option>
+                    <option value="Class 12">Class 12 / Inter 2nd Year</option>
                     <option value="First year">First year</option>
                     <option value="Second year">Second year</option>
                     <option value="Third year">Third year</option>
