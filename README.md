@@ -4,7 +4,7 @@
 
 **Local-first career guidance for Indian students:** discover cross-stream paths, check education routes, and turn a direction into a practical roadmap.
 
-[MIT License](LICENSE) · [Security policy](.github/SECURITY.md) · [Report a vulnerability privately](https://github.com/gschandan08/careeros/security/advisories/new)
+[MIT License](LICENSE) · [Security policy](SECURITY.md) · [GitHub Security tab](https://github.com/gschandan08/careeros/security)
 
 CareerOS helps Indian students decide what to study after Class 10 and what to do next as their goals change. A student can compare a trade with a degree, a medical route with a related health profession, or a career outside their current stream. An undecided student does not need to pick an engineering track to use the workspace.
 
