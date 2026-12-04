@@ -1,8 +1,13 @@
-import { useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Compass, Loader2, Sparkles } from 'lucide-react';
-import { AiDataNotice } from '../components/ui/AiDataNotice';
+import { useMemo, useState } from 'react';
+import { ArrowRight, Loader2, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
-import { CAREER_TRACKS, DISCOVERY_QUIZ_QUESTIONS } from '../data/demoPersona';
+import { AiDataNotice } from '../components/ui/AiDataNotice';
+import { GuidanceForm, GUIDANCE_INPUT_CLASS } from '../components/guidance/GuidanceForm';
+import { DiscoveryCareerCard, DiscoveryRoutes } from '../components/guidance/DiscoveryCareerCard';
+import { StreamLab } from '../components/guidance/StreamLab';
+import { DiscoveryLegacy } from '../components/guidance/DiscoveryLegacy';
+import { CATALOG, findCareer } from '../guidance/catalog';
+import { getGuidance, rankCareers } from '../guidance/engine';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { discoverCareers } from '../services/ai/engines';
 import type { CareerDiscoveryResult, EngineRun } from '../services/ai/types';
@@ -11,53 +16,138 @@ import type { AppRoute } from '../types/career';
 interface DiscoverPageProps {
   onNavigate: (route: AppRoute) => void;
 }
+const DOMAINS = [...new Set(CATALOG.map((career) => career.domain))].sort();
 
 export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
-  const { dna, trackSuitabilities, selectTargetTrack, saveQuizAnswers } = useCareerDNA();
-
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>(dna.quizAnswers ?? {});
-  const [quizSaved, setQuizSaved] = useState(false);
-
+  const { dna, updateGuidance, selectTargetTrack } = useCareerDNA();
+  const [draft, setDraft] = useState(() => getGuidance(dna));
+  const [saved, setSaved] = useState(false);
+  const [query, setQuery] = useState('');
+  const [domain, setDomain] = useState('all');
+  const [comparison, setComparison] = useState<string[]>([]);
+  const [notice, setNotice] = useState('');
   const [aiRun, setAiRun] = useState<EngineRun<CareerDiscoveryResult> | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
-
-  const handleSelectQuizOption = (questionId: string, optionId: string) => {
-    setQuizAnswers((prev) => ({ ...prev, [questionId]: optionId }));
-    setQuizSaved(false);
+  const [aiError, setAiError] = useState('');
+  const profile = getGuidance(dna);
+  const ranked = useMemo(() => rankCareers(getGuidance(dna)), [dna]);
+  const filtered = ranked.filter(
+    ({ career }) =>
+      (domain === 'all' || career.domain === domain) &&
+      `${career.title} ${career.domain} ${career.description}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+  );
+  const chosen = comparison.map(findCareer).filter((career) => career !== undefined);
+  const hasEvidence =
+    profile.interests.length + profile.strengths.length + profile.subjects.length > 0;
+  const currentCareer = findCareer(dna.targetTrackId);
+  const select = (id: string) => {
+    selectTargetTrack(id, true);
+    setNotice(
+      `Selected ${findCareer(id)?.title ?? 'exploration'} as your direction. Your shared roadmap, learning and project guidance will use this goal.`
+    );
   };
-
-  const handleSaveQuiz = () => {
-    const derived = new Set<string>();
-    for (const question of DISCOVERY_QUIZ_QUESTIONS) {
-      const chosenId = quizAnswers[question.id];
-      const option = question.options.find((opt) => opt.id === chosenId);
-      if (option) {
-        option.interests.forEach((tag) => derived.add(tag));
-      }
+  const compare = (id: string) => {
+    if (comparison.includes(id)) {
+      setComparison(comparison.filter((item) => item !== id));
+      return;
     }
-    saveQuizAnswers(quizAnswers, Array.from(derived));
-    setQuizSaved(true);
+    if (comparison.length >= 3) {
+      setNotice('Compare up to three careers. Remove one to add another.');
+      return;
+    }
+    setComparison([...comparison, id]);
+    setNotice('Career added to the comparison above the catalogue.');
   };
-
-  const handleRunDiscoveryAI = async () => {
+  const runAI = async () => {
     setAiLoading(true);
+    setAiError('');
     try {
-      const result = await discoverCareers(dna);
-      setAiRun(result);
+      setAiRun(await discoverCareers(dna));
+    } catch {
+      setAiError(
+        'AI help is unavailable. The explained catalogue recommendations and route checks below still work.'
+      );
     } finally {
       setAiLoading(false);
     }
   };
-
-  const answeredCount = Object.keys(quizAnswers).length;
-
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Career Discovery"
-        subtitle="Test engineering directions against your real interests, skills, and short hands-on experiments."
+        subtitle="Explore every domain, understand your preparation options, and choose your own direction."
         action={
-          <Button size="sm" onClick={handleRunDiscoveryAI} disabled={aiLoading}>
+          <Button size="sm" onClick={() => onNavigate('roadmap')}>
+            Open Roadmap <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
+        }
+      />
+      <Card className="space-y-3 p-5">
+        <h2 className="text-sm font-semibold">
+          Your direction:{' '}
+          {currentCareer?.title ??
+            (dna.targetTrackId === 'exploring' ? 'Still exploring' : 'Existing technical goal')}
+        </h2>
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          Recommendations are starting hypotheses, not promises of admission, employment or
+          professional registration. Choosing a career is always your decision.
+        </p>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => select('exploring')}
+          disabled={dna.targetTrackId === 'exploring'}
+        >
+          Keep exploring without a fixed goal
+        </Button>
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-sm text-indigo-700 dark:text-indigo-300"
+        >
+          {notice}
+        </p>
+      </Card>
+      <StreamLab profile={profile} goal={dna.targetTrackId} />
+      <Card className="p-5 sm:p-6">
+        <details open={!hasEvidence}>
+          <summary className="cursor-pointer text-base font-semibold">
+            Interests, strengths & subject evidence
+          </summary>
+          <div className="mt-4 space-y-4">
+            <GuidanceForm
+              value={draft}
+              onChange={(value) => {
+                setDraft(value);
+                setSaved(false);
+              }}
+              prefix="discover"
+            />
+            <Button
+              onClick={() => {
+                updateGuidance(draft);
+                setSaved(true);
+                setAiRun(null);
+              }}
+            >
+              {saved
+                ? 'Assessment saved to Career DNA'
+                : 'Save assessment & refresh recommendations'}
+            </Button>
+            <p role="status" className="text-xs text-zinc-600 dark:text-zinc-400">
+              {saved
+                ? 'Saved. Ranked recommendations now use these answers across your workspace.'
+                : 'Changes remain a draft until you save. You can leave any self-report question unanswered.'}
+            </p>
+          </div>
+        </details>
+      </Card>
+      <Card className="space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold">Optional AI discovery help</h2>
+          <Button size="sm" onClick={runAI} disabled={aiLoading}>
             {aiLoading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
@@ -65,235 +155,160 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
             )}
             {aiLoading ? 'Analyzing Career DNA…' : 'Run AI Career Discovery'}
           </Button>
-        }
-      />
-      <AiDataNotice />
-
-      {aiRun && (
-        <Card className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-            <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                Career Discovery Shortlist
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge tone={aiRun.source === 'ai' ? 'emerald' : 'slate'}>
-                {aiRun.source === 'ai' ? 'AI Verified' : 'Deterministic Fallback'}
-              </Badge>
-              <Badge tone="blue" className="font-mono">
-                Profile {aiRun.data.profile_completeness}%
-              </Badge>
-            </div>
-          </div>
-
-          {aiRun.message && (
-            <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-              {aiRun.message}
-            </p>
-          )}
-
-          <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-            {aiRun.data.summary}
+        </div>
+        <AiDataNotice />
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          AI explains saved context; deterministic route checks remain authoritative for planning.
+          AI output is schema-validated, not a verified admissions assessment.
+        </p>
+        {aiError && (
+          <p role="alert" className="text-sm">
+            {aiError}
           </p>
-
-          {aiRun.data.recommendations.length > 0 && (
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
-              {aiRun.data.recommendations.map((rec) => {
-                const track = CAREER_TRACKS.find((t) => t.id === rec.track_id);
-                const isSelected = dna.targetTrackId === rec.track_id;
+        )}
+        {aiRun && (
+          <div className="space-y-3">
+            <Badge tone={aiRun.source === 'ai' ? 'emerald' : 'slate'}>
+              {aiRun.source === 'ai' ? 'Validated AI output' : 'Deterministic fallback'}
+            </Badge>
+            {aiRun.message && <p className="text-xs">{aiRun.message}</p>}
+            <p className="text-sm">{aiRun.data.summary}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {aiRun.data.recommendations.map((recommendation) => {
+                const career = findCareer(recommendation.track_id);
+                if (!career) return null;
                 return (
                   <div
-                    key={rec.track_id}
-                    className="flex flex-col justify-between rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+                    key={career.id}
+                    className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
                   >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge tone="slate">#{rec.rank}</Badge>
-                        <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                          {rec.fit_score}/100 · {rec.confidence}
-                        </span>
-                      </div>
-                      <div className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                        {track?.title ?? rec.track_id}
-                      </div>
-                      <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                        {rec.fit_summary}
-                      </p>
-                      <div className="rounded-lg bg-zinc-50 p-2.5 text-[11px] text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-                        <span className="font-medium text-zinc-900 dark:text-zinc-200">
-                          Mini-experiment:{' '}
-                        </span>
-                        {rec.experiment}
-                      </div>
-                    </div>
+                    <h3 className="text-sm font-semibold">{career.title}</h3>
+                    <p className="mt-2 text-xs">{recommendation.fit_summary}</p>
+                    <p className="mt-2 text-xs">Try: {recommendation.experiment}</p>
                     <Button
-                      variant={isSelected ? 'secondary' : 'primary'}
                       size="sm"
-                      className="mt-4 w-full"
-                      onClick={() => selectTargetTrack(rec.track_id, true)}
-                      disabled={isSelected}
+                      className="mt-3"
+                      onClick={() => select(career.id)}
+                      disabled={dna.targetTrackId === career.id}
                     >
-                      {isSelected ? 'Active Direction' : 'Adopt This Track'}
+                      Select Direction
                     </Button>
                   </div>
                 );
               })}
             </div>
-          )}
-
-          {aiRun.data.clarifying_questions.length > 0 && (
-            <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-              <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Questions to sharpen fit:
-              </div>
-              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-zinc-600 dark:text-zinc-400">
-                {aiRun.data.clarifying_questions.map((q, idx) => (
-                  <li key={idx}>{q}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+            <ul className="list-disc space-y-1 pl-4 text-xs">
+              {aiRun.data.clarifying_questions.map((question, index) => (
+                <li key={index}>{question}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Card>
+      {chosen.length > 0 && (
+        <Card className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Compare alternatives ({chosen.length}/3)</h2>
+            <Button variant="secondary" size="sm" onClick={() => setComparison([])}>
+              Clear comparison
+            </Button>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+            {chosen.map((career) => (
+              <section key={career.id} className="min-w-0 space-y-3">
+                <h3 className="font-semibold">{career.title}</h3>
+                <p className="text-xs">
+                  {career.domain} · {career.description}
+                </p>
+                <DiscoveryRoutes career={career} profile={profile} />
+                <Button
+                  size="sm"
+                  className="max-w-full whitespace-normal"
+                  onClick={() => select(career.id)}
+                  disabled={dna.targetTrackId === career.id}
+                >
+                  Select {career.title}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => compare(career.id)}>
+                  Remove {career.title}
+                </Button>
+              </section>
+            ))}
+          </div>
         </Card>
       )}
-
-      <Card className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="space-y-4" aria-labelledby="catalogue-title">
+        <h2 id="catalogue-title" className="text-base font-semibold">
+          All career domains — ranked for exploration
+        </h2>
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          {hasEvidence
+            ? 'Ranked using your saved self-reported interests, strengths, subject background and constraints. Open each card to inspect the reasons and route requirements.'
+            : 'No assessment evidence yet: browse freely. Scores do not establish personal fit until you provide context.'}{' '}
+          No stream filter hides careers.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-              Career Clarity Quiz ({answeredCount}/{DISCOVERY_QUIZ_QUESTIONS.length})
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-              Answer 4 quick preference questions to refine your Career DNA interests and re-rank
-              track fit immediately.
-            </p>
+            <label htmlFor="career-search" className="mb-1 block text-xs font-medium">
+              Search careers
+            </label>
+            <input
+              id="career-search"
+              className={GUIDANCE_INPUT_CLASS}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Career, domain or activity"
+            />
           </div>
-          <Button
-            size="sm"
-            variant={quizSaved ? 'secondary' : 'primary'}
-            onClick={handleSaveQuiz}
-            disabled={answeredCount === 0}
-          >
-            {quizSaved ? (
-              <>
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                Interests Updated
-              </>
-            ) : (
-              'Apply Quiz to Career DNA'
-            )}
-          </Button>
-        </div>
-
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          {DISCOVERY_QUIZ_QUESTIONS.map((q, idx) => (
-            <div
-              key={q.id}
-              className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+          <div>
+            <label htmlFor="career-domain" className="mb-1 block text-xs font-medium">
+              Browse domain
+            </label>
+            <select
+              id="career-domain"
+              className={GUIDANCE_INPUT_CLASS}
+              value={domain}
+              onChange={(event) => setDomain(event.target.value)}
             >
-              <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                {idx + 1}. {q.question}
-              </div>
-              <div className="mt-3 space-y-1.5">
-                {q.options.map((opt) => {
-                  const chosen = quizAnswers[q.id] === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={chosen}
-                      onClick={() => handleSelectQuizOption(q.id, opt.id)}
-                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                        chosen
-                          ? 'border-indigo-600 bg-indigo-50 font-medium text-indigo-800 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-200'
-                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900'
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                      {chosen && <Check className="h-3.5 w-3.5 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+              <option value="all">All domains</option>
+              {DOMAINS.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <p role="status" className="text-xs text-zinc-600 dark:text-zinc-400">
+          {filtered.length} of {CATALOG.length} careers shown
+        </p>
+        {filtered.length === 0 && (
+          <p className="text-sm">No matching careers. Clear the search or choose all domains.</p>
+        )}
+        <div className="grid gap-4 md:grid-cols-2">
+          {filtered.map(({ career, score, reasons }) => (
+            <DiscoveryCareerCard
+              key={career.id}
+              career={career}
+              score={score}
+              reasons={reasons}
+              profile={profile}
+              selected={dna.targetTrackId === career.id}
+              compared={comparison.includes(career.id)}
+              onSelect={() => select(career.id)}
+              onCompare={() => compare(career.id)}
+            />
           ))}
         </div>
-      </Card>
-
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            All Engineering Tracks
-          </h2>
-          <span className="text-xs text-zinc-500 dark:text-zinc-400">
-            Ranked by live Career DNA alignment
-          </span>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {trackSuitabilities.map((item) => {
-            const isTarget = dna.targetTrackId === item.track.id;
-            return (
-              <Card key={item.track.id} className="flex flex-col justify-between p-5">
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-                          {item.track.title}
-                        </h3>
-                        {isTarget && <Badge tone="blue">Active</Badge>}
-                      </div>
-                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                        {item.track.tagline}
-                      </p>
-                    </div>
-                    <span className="font-mono text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-                      {item.suitabilityScore}%
-                    </span>
-                  </div>
-
-                  <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                    {item.explanation}
-                  </p>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.track.requiredSkills.map((sk) => {
-                      const matched = item.matchedSkills.includes(sk.name);
-                      return (
-                        <Badge key={sk.name} tone={matched ? 'emerald' : 'slate'}>
-                          {sk.name}
-                        </Badge>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mt-5 flex items-center justify-between border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {item.matchedSkills.length}/{item.track.requiredSkills.length} baseline skills
-                  </span>
-                  {isTarget ? (
-                    <Button variant="secondary" size="sm" onClick={() => onNavigate('roadmap')}>
-                      Open Roadmap
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => selectTargetTrack(item.track.id, true)}
-                    >
-                      Select Direction
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      </div>
+      </section>
+      <details className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+        <summary className="cursor-pointer text-sm font-semibold">
+          Optional legacy technical-track quiz & demo tools
+        </summary>
+        <p className="my-4 text-xs text-zinc-600 dark:text-zinc-400">
+          This engineering-specific quiz is retained for existing users and the demo. It is not the
+          assessment for other domains; use the subject and interest form above for broad guidance.
+        </p>
+        <DiscoveryLegacy onNavigate={onNavigate} />
+      </details>
     </div>
   );
 }

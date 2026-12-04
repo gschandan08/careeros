@@ -71,3 +71,8 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep focused controls clear of sticky navigation (WCAG 2.2 focus not obscured). */
+:where(button, a, input, select, textarea, summary, [tabindex]) { scroll-margin-block: 5rem 1.25rem; }
+:where(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+.dark :where(button, a, input, select, textarea, summary):focus-visible { outline-color: #a5b4fc; }

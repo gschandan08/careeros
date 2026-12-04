@@ -13,6 +13,10 @@ import {
 import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { IndiaCareerPathway } from '../components/roadmap/IndiaCareerPathway';
+import { GoalPathway } from '../components/guidance/GoalPathway';
+import { findCareer } from '../guidance/catalog';
+import { getGuidance } from '../guidance/engine';
+import { createGoalMilestones } from '../guidance/plans';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { analyzeSkillGaps, architectRoadmap } from '../services/ai/engines';
 import type { AdaptiveRoadmapResult, EngineRun } from '../services/ai/types';
@@ -25,10 +29,15 @@ interface RoadmapPageProps {
 
 const PHASES: MilestonePhase[] = [
   'Foundation',
+  'Core Practice',
   'Core Engineering',
   'Projects & Proof',
   'Internship Readiness',
 ];
+
+const LEGACY_TRACK_IDS = new Set([
+  'backend-engineering', 'ai-ml-systems', 'fullstack-product', 'cloud-devops',
+]);
 
 const NEXT_STATUS: Record<MilestoneStatus, MilestoneStatus> = {
   pending: 'in_progress',
@@ -47,31 +56,57 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
     addMilestone,
     deleteMilestone,
     updateBasicProfile,
+    setEducationRoute,
   } = useCareerDNA();
 
+  const career = findCareer(dna.targetTrackId);
+  const guidance = getGuidance(dna);
+  const isLegacyTrack = LEGACY_TRACK_IDS.has(dna.targetTrackId);
+  const goalPlan = career ? createGoalMilestones(career, guidance, dna.educationRouteId) : [];
+  const currentGoalIds = new Set(goalPlan.map((milestone) => milestone.id));
+  const activeMilestones = dna.milestones.filter((milestone) => {
+    if (milestone.isCustom) return true;
+    if (milestone.trackId && milestone.trackId !== dna.targetTrackId) return false;
+    if (milestone.id.startsWith('goal-')) return currentGoalIds.has(milestone.id);
+    return milestone.trackId === dna.targetTrackId || isLegacyTrack || (!dna.guidance && !milestone.trackId);
+  });
+  const activeIds = new Set(activeMilestones.map((milestone) => milestone.id));
+  const archivedMilestones = [...new Map([
+    ...(dna.milestoneHistory ?? []),
+    ...dna.milestones.filter((milestone) => !activeIds.has(milestone.id)),
+  ].filter((milestone) => !activeIds.has(milestone.id)).map((milestone) => [milestone.id, milestone])).values()];
+  const phases = PHASES.filter((phase) => phase !== 'Core Engineering' || isLegacyTrack);
+
   const [filterStatus, setFilterStatus] = useState<'all' | MilestoneStatus>('all');
+  const proposalKey = `${dna.targetTrackId}:${dna.educationRouteId ?? ''}:${guidance.stage}`;
   const [aiRun, setAiRun] = useState<EngineRun<AdaptiveRoadmapResult> | null>(null);
+  const [aiProposalKey, setAiProposalKey] = useState('');
+  const [aiError, setAiError] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newPhase, setNewPhase] = useState<MilestonePhase>('Core Engineering');
+  const [newPhase, setNewPhase] = useState<MilestonePhase>(isLegacyTrack ? 'Core Engineering' : 'Core Practice');
   const [newHours, setNewHours] = useState('10');
   const [newWeek, setNewWeek] = useState('Custom');
   const [newDesc, setNewDesc] = useState('');
 
-  const remainingHours = dna.milestones
+  const remainingHours = activeMilestones
     .filter((m) => m.status !== 'completed')
     .reduce((sum, m) => sum + m.estimatedHours, 0);
-  const completedCount = dna.milestones.filter((m) => m.status === 'completed').length;
+  const completedCount = activeMilestones.filter((m) => m.status === 'completed').length;
   const estWeeks = estimateWeeksToComplete(remainingHours, dna.dailyStudyHours);
 
   const handleGenerateProposal = async () => {
     setAiLoading(true);
+    setAiError('');
     try {
       const gapRun = await analyzeSkillGaps(dna);
       const result = await architectRoadmap(dna, gapRun.data);
       setAiRun(result);
+      setAiProposalKey(proposalKey);
+    } catch {
+      setAiError('The preparation proposal could not be generated. Your saved roadmap is unchanged; try again or add a custom milestone.');
     } finally {
       setAiLoading(false);
     }
@@ -102,7 +137,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
     if (!newTitle.trim()) return;
     addMilestone({
       trackId: dna.targetTrackId,
-      phase: newPhase,
+      phase: newPhase === 'Core Engineering' && !isLegacyTrack ? 'Core Practice' : newPhase,
       title: newTitle.trim(),
       description: newDesc.trim() || 'Custom learning or build milestone.',
       targetWeek: newWeek.trim() || 'Flexible',
@@ -119,7 +154,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
     <div className="space-y-6">
       <SectionHeader
         title="Adaptive Roadmap"
-        subtitle={`${targetTrack.title} · ${completedCount}/${dna.milestones.length} milestones completed · ~${estWeeks} weeks remaining at ${dna.dailyStudyHours * 5}h/week`}
+        subtitle={`${career?.title ?? (dna.targetTrackId === 'exploring' ? 'Explore your next education choice' : targetTrack.title)} · ${completedCount}/${activeMilestones.length} active milestones completed · ~${estWeeks} weeks of preparation at ${dna.dailyStudyHours * 5}h/week (not qualification duration)`}
         action={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -143,7 +178,20 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
       />
       <AiDataNotice />
 
-      <IndiaCareerPathway onNavigate={onNavigate} />
+      {career && <GoalPathway career={career} profile={guidance} routeId={dna.educationRouteId} onSelectRoute={setEducationRoute} onNavigate={onNavigate} />}
+      {!career && !isLegacyTrack && (
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Choose a direction at your own pace</h2>
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Compare your interests, subject choices and education routes in Discovery. Choose a career when ready to generate its specific pathway. Your saved custom milestones remain available here.</p>
+          {onNavigate && <Button className="mt-3" size="sm" onClick={() => onNavigate('discover')}>Explore careers and streams</Button>}
+        </Card>
+      )}
+      {isLegacyTrack && (dna.guidance ? (
+        <details className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <summary className="cursor-pointer text-sm font-medium text-zinc-900 dark:text-zinc-100">Optional legacy technology pathway</summary>
+          <div className="mt-3"><IndiaCareerPathway onNavigate={onNavigate} /></div>
+        </details>
+      ) : <IndiaCareerPathway onNavigate={onNavigate} />)}
 
       <Card className="p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-3">
@@ -190,7 +238,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
               {remainingHours}h · ~{estWeeks} weeks
             </div>
             <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              5-day study week assumption
+              Preparation effort only · 5-day study week; education takes the full route duration
             </div>
           </div>
         </div>
@@ -213,7 +261,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g., Build JWT auth + pytest suite for FastAPI project"
+                  placeholder="e.g., Compare course prerequisites or complete a supervised project"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -223,11 +271,11 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
                 </label>
                 <select
                   id="milestone-phase"
-                  value={newPhase}
+                  value={newPhase === 'Core Engineering' && !isLegacyTrack ? 'Core Practice' : newPhase}
                   onChange={(e) => setNewPhase(e.target.value as MilestonePhase)}
                   className={INPUT_CLASS}
                 >
-                  {PHASES.map((p) => (
+                  {phases.map((p) => (
                     <option key={p} value={p}>
                       {p}
                     </option>
@@ -289,20 +337,22 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
         </Card>
       )}
 
-      {aiRun && (
+      {aiError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">{aiError}</p>}
+
+      {aiRun && aiProposalKey === proposalKey && (
         <Card className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
             <div>
               <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                Adaptive Roadmap Proposal (Includes 15% Debug Buffer)
+                Adaptive Preparation Proposal (Includes 15% Contingency Buffer)
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Non-destructive proposal — adopt individual milestones or keep your saved progress.
+                Non-destructive proposal — adopt individual milestones or keep your saved progress. Preparation estimates do not shorten required education or guarantee admission.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={aiRun.source === 'ai' ? 'emerald' : 'slate'}>
-                {aiRun.source === 'ai' ? 'AI Verified' : 'Deterministic Fallback'}
+                {aiRun.source === 'ai' ? 'AI-assisted · review guidance' : 'Deterministic Fallback'}
               </Badge>
               <Badge
                 tone={
@@ -430,7 +480,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
       {/* Saved Milestones by Phase */}
       <div className="space-y-5">
         {PHASES.map((phase) => {
-          const items = dna.milestones.filter(
+          const items = activeMilestones.filter(
             (m) => m.phase === phase && (filterStatus === 'all' || m.status === filterStatus)
           );
           if (items.length === 0) return null;
@@ -438,7 +488,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
             <section key={phase} className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  {phase}
+                  {phase === 'Core Engineering' && !isLegacyTrack ? 'Core Practice · saved custom work' : phase}
                 </h2>
                 <span className="text-xs text-zinc-500 dark:text-zinc-400">
                   {items.filter((i) => i.status === 'completed').length}/{items.length} done
@@ -456,6 +506,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
                         }
                         className="mt-0.5 shrink-0 text-zinc-400 transition-colors hover:text-indigo-600 dark:hover:text-indigo-400"
                         title="Cycle status"
+                        aria-label={`Change status for ${milestone.title}; currently ${milestone.status.replace('_', ' ')}`}
                       >
                         {milestone.status === 'completed' ? (
                           <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
@@ -488,6 +539,7 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
                           >
                             {milestone.status.replace('_', ' ')}
                           </Badge>
+                          {milestone.isCustom && <Badge tone="slate">Custom · retained</Badge>}
                           <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                             {milestone.targetWeek} · {milestone.estimatedHours}h
                           </span>
@@ -540,6 +592,24 @@ export function RoadmapPage({ onNavigate }: RoadmapPageProps) {
           );
         })}
       </div>
+
+      {archivedMilestones.length > 0 && (
+        <details className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <summary className="cursor-pointer text-sm font-semibold text-zinc-900 dark:text-zinc-100">Saved progress from other goals or routes ({archivedMilestones.length})</summary>
+          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Kept for your records, not counted as preparation for the current route. Changing a goal never marks its requirements complete.</p>
+          <ul className="mt-3 space-y-2">{archivedMilestones.map((milestone) => (
+            <li key={milestone.id} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{milestone.title}</span><Badge tone={milestone.status === 'completed' ? 'emerald' : 'slate'}>{milestone.status.replace('_', ' ')}</Badge></div>
+              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{milestone.description}</p>
+              {dna.milestones.some((item) => item.id === milestone.id) && <label className="mt-2 flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">Saved status
+                <select aria-label={`Archived status for ${milestone.title}`} value={milestone.status} onChange={(event) => setMilestoneStatus(milestone.id, event.target.value as MilestoneStatus)} className={INPUT_CLASS}>
+                  <option value="pending">Pending</option><option value="in_progress">In Progress</option><option value="completed">Completed</option>
+                </select>
+              </label>}
+            </li>
+          ))}</ul>
+        </details>
+      )}
 
       {onNavigate && (
         <div className="flex justify-end">

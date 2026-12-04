@@ -98,7 +98,7 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
               CareerOS
             </div>
             <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Career Operating System
+              Student career guide
             </div>
           </div>
         </button>
@@ -170,6 +170,7 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
         <button
           type="button"
           onClick={() => {
+            if (!dna.isDemoPersona && !window.confirm('Replace your saved profile with the Arjun demo? Export a backup from Career Profile first if you want to keep your work.')) return;
             loadDemoPersona();
             handleSelect('dashboard');
           }}
@@ -229,7 +230,7 @@ export function AppShell({ currentRoute, onNavigate, children }: AppShellProps) 
       )}
 
       {/* Main content area */}
-      <div className="flex min-h-screen flex-1 flex-col lg:pl-60">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-60">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button

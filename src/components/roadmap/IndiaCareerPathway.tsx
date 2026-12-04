@@ -27,6 +27,10 @@ interface IndiaCareerPathwayProps {
 const SELECT_CLASS =
   'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-900 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100';
 
+function canPlanWorkAfter(id: IndiaStageId) {
+  return id.startsWith('ug-') || id.startsWith('pg-') || id === 'phd' || id === 'polytechnic-diploma';
+}
+
 function statusMeta(status: StageProgressStatus): {
   label: string;
   tone: 'emerald' | 'blue' | 'slate';
@@ -194,7 +198,7 @@ export function IndiaCareerPathway({ onNavigate }: IndiaCareerPathwayProps) {
           >
             {targetOptions.map((stage) => (
               <option key={stage.id} value={stage.id}>
-                {stage.id === selection.currentStageId
+                {stage.id === selection.currentStageId && canPlanWorkAfter(stage.id)
                   ? `Job exit after ${stage.shortLabel}`
                   : `Continue up to ${stage.shortLabel}`}
               </option>
@@ -313,7 +317,7 @@ export function IndiaCareerPathway({ onNavigate }: IndiaCareerPathwayProps) {
                     Typical cycle: {exam.timing}
                   </div>
                   <p className="mt-1 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                    Unlocks: {exam.unlocks}. {exam.prepNote}
+                    Options to investigate: {exam.unlocks}. {exam.prepNote}
                   </p>
                 </div>
               ))}
@@ -376,7 +380,7 @@ export function IndiaCareerPathway({ onNavigate }: IndiaCareerPathwayProps) {
             <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
               {targetTrack.title}
             </strong>{' '}
-            (note: exam months reflect typical annual Indian cycles—verify official portals for exact dates).
+            (illustrative cycles, not live dates or admission guarantees). Check the <a className="underline" href="https://gate2026.iitg.ac.in/">GATE organiser’s guidance</a> or <a className="underline" href="https://nimcet.admissions.nic.in/">NIMCET portal</a> and the current programme notice.
           </span>
           {onNavigate && (
             <Button variant="ghost" size="sm" onClick={() => onNavigate('opportunities')}>

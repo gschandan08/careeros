@@ -34,7 +34,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --deny-warnings
 
       - name: Run unit and HTTP integration tests
         run: npm test -- --reporter=dot

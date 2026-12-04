@@ -1,18 +1,42 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
+import { RouteBoundary } from './components/layout/RouteBoundary';
 import { CareerDNAProvider } from './context/CareerDNAContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { AgentPage } from './pages/AgentPage';
-import { DiscoverPage } from './pages/DiscoverPage';
 import { LandingPage } from './pages/LandingPage';
-import { LearnPage } from './pages/LearnPage';
-import { OnboardingPage } from './pages/OnboardingPage';
-import { OpportunitiesPage } from './pages/OpportunitiesPage';
-import { OverviewPage } from './pages/OverviewPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { RoadmapPage } from './pages/RoadmapPage';
 import type { AppRoute } from './types/career';
+
+const AgentPage = lazy(() => import('./pages/AgentPage').then((m) => ({ default: m.AgentPage })));
+const DiscoverPage = lazy(() =>
+  import('./pages/DiscoverPage').then((m) => ({ default: m.DiscoverPage }))
+);
+const LearnPage = lazy(() => import('./pages/LearnPage').then((m) => ({ default: m.LearnPage })));
+const OnboardingPage = lazy(() =>
+  import('./pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
+);
+const OpportunitiesPage = lazy(() =>
+  import('./pages/OpportunitiesPage').then((m) => ({ default: m.OpportunitiesPage }))
+);
+const OverviewPage = lazy(() =>
+  import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const ProjectsPage = lazy(() =>
+  import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage }))
+);
+const RoadmapPage = lazy(() =>
+  import('./pages/RoadmapPage').then((m) => ({ default: m.RoadmapPage }))
+);
+
+function LoadingScreen() {
+  return (
+    <p role="status" className="p-4 text-sm">
+      Loading workspace…
+    </p>
+  );
+}
 
 const VALID_ROUTES: AppRoute[] = [
   'landing',
@@ -28,7 +52,7 @@ const VALID_ROUTES: AppRoute[] = [
 ];
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
-  landing: 'CareerOS — AI Career Operating System',
+  landing: 'CareerOS — Career guidance after Class 10',
   onboarding: 'Onboarding — CareerOS',
   dashboard: 'Overview — CareerOS',
   discover: 'Career Discovery — CareerOS',
@@ -100,23 +124,31 @@ function CareerOSRouter() {
 
   if (route === 'onboarding') {
     return (
-      <OnboardingPage
-        onComplete={() => navigate('dashboard')}
-        onCancel={() => navigate('landing')}
-      />
+      <RouteBoundary>
+        <Suspense fallback={<LoadingScreen />}>
+          <OnboardingPage
+            onComplete={() => navigate('dashboard')}
+            onCancel={() => navigate('landing')}
+          />
+        </Suspense>
+      </RouteBoundary>
     );
   }
 
   return (
     <AppShell currentRoute={route} onNavigate={navigate}>
-      {route === 'dashboard' && <OverviewPage onNavigate={navigate} />}
-      {route === 'discover' && <DiscoverPage onNavigate={navigate} />}
-      {route === 'roadmap' && <RoadmapPage onNavigate={navigate} />}
-      {route === 'learn' && <LearnPage />}
-      {route === 'projects' && <ProjectsPage />}
-      {route === 'opportunities' && <OpportunitiesPage />}
-      {route === 'profile' && <ProfilePage onNavigate={navigate} />}
-      {route === 'agent' && <AgentPage onNavigate={navigate} />}
+      <RouteBoundary key={route}>
+        <Suspense fallback={<LoadingScreen />}>
+          {route === 'dashboard' && <OverviewPage onNavigate={navigate} />}
+          {route === 'discover' && <DiscoverPage onNavigate={navigate} />}
+          {route === 'roadmap' && <RoadmapPage onNavigate={navigate} />}
+          {route === 'learn' && <LearnPage />}
+          {route === 'projects' && <ProjectsPage />}
+          {route === 'opportunities' && <OpportunitiesPage />}
+          {route === 'profile' && <ProfilePage onNavigate={navigate} />}
+          {route === 'agent' && <AgentPage onNavigate={navigate} />}
+        </Suspense>
+      </RouteBoundary>
     </AppShell>
   );
 }

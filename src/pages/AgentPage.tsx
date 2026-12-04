@@ -228,7 +228,7 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
                     <span>
                       {isAgent
                         ? msg.source === 'ai'
-                          ? 'AI Verified'
+                          ? 'AI response · format checked'
                           : 'Grounded Local Fallback'
                         : dna.name || 'You'}
                     </span>
@@ -275,6 +275,7 @@ export function AgentPage({ onNavigate }: AgentPageProps) {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              maxLength={2000}
               aria-label="Message for the AI Career Agent"
               aria-describedby="ai-data-use-notice"
               placeholder="Ask about skill gaps, weekly study schedule, project ideas, or eligibility…"

@@ -11,6 +11,8 @@ import {
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { ModalDialog } from '../components/ui/ModalDialog';
 import { useCareerDNA } from '../hooks/useCareerDNA';
+import { ProjectPlanner } from '../components/practice/ProjectPlanner';
+import { safeWebUrl } from '../guidance/practice';
 import type {
   ProjectComplexity,
   ProjectIdeaTemplate,
@@ -42,7 +44,7 @@ export function ProjectsPage() {
     setEditingId(null);
     setTitle('');
     setDescription('');
-    setSkillsText('Python, REST APIs (FastAPI / Node), SQL & Databases');
+    setSkillsText(targetTrack.requiredSkills.slice(0, 3).map((skill) => skill.name).join(', '));
     setStatus('In Progress');
     setComplexity('Intermediate');
     setEvidenceSummary('');
@@ -89,15 +91,19 @@ export function ProjectsPage() {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    if ((repoUrl.trim() && !safeWebUrl(repoUrl)) || (demoUrl.trim() && !safeWebUrl(demoUrl))) {
+      setFormError('Use an http or https URL without embedded credentials for project links.');
+      return;
+    }
     const payload = {
       title: title.trim(),
       description: description.trim(),
       skillsDemonstrated:
-        skillsDemonstrated.length > 0 ? skillsDemonstrated : ['Software Engineering'],
+        skillsDemonstrated,
       status,
       complexity,
       evidenceSummary:
-        evidenceSummary.trim() || 'Documented repository and engineering notes in Career DNA.',
+        evidenceSummary.trim(),
       repoUrl: repoUrl.trim() || undefined,
       demoUrl: demoUrl.trim() || undefined,
     };
@@ -114,7 +120,7 @@ export function ProjectsPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Projects & Proof"
-        subtitle="Turn skill gaps into concrete engineering artifacts with repositories, tests, and demos."
+        subtitle="Turn learning into practical evidence: research, designs, reports, community work, prototypes, or software."
         action={
           <Button size="sm" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" />
@@ -200,14 +206,14 @@ export function ProjectsPage() {
 
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
                   <span className="font-medium text-zinc-900 dark:text-zinc-200">Evidence: </span>
-                  {project.evidenceSummary}
+                  {project.evidenceSummary || 'No evidence recorded yet. Add your actual contribution and outcomes using Edit.'}
                 </div>
 
                 {(project.repoUrl || project.demoUrl) && (
                   <div className="flex flex-wrap gap-3 text-xs">
-                    {project.repoUrl && (
+                    {safeWebUrl(project.repoUrl) && (
                       <a
-                        href={project.repoUrl}
+                        href={safeWebUrl(project.repoUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-400"
@@ -216,15 +222,15 @@ export function ProjectsPage() {
                         Repository
                       </a>
                     )}
-                    {project.demoUrl && (
+                    {safeWebUrl(project.demoUrl) && (
                       <a
-                        href={project.demoUrl}
+                        href={safeWebUrl(project.demoUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
-                        Live Demo
+                        Portfolio / Demo
                       </a>
                     )}
                   </div>
@@ -305,6 +311,7 @@ export function ProjectsPage() {
         </section>
       )}
 
+      <ProjectPlanner />
       {/* Add / Edit Modal */}
       <ModalDialog
         open={modalOpen}
@@ -330,7 +337,7 @@ export function ProjectsPage() {
               aria-invalid={Boolean(formError && !title.trim())}
               aria-describedby={formError && !title.trim() ? 'project-form-error' : undefined}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Campus Placement Prep REST API"
+              placeholder="A title for your project or case study"
               className={INPUT_CLASS}
             />
           </label>
@@ -343,7 +350,7 @@ export function ProjectsPage() {
               aria-invalid={Boolean(formError && !description.trim())}
               aria-describedby={formError && !description.trim() ? 'project-form-error' : undefined}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="What problem does it solve and how is it engineered?"
+              placeholder="What problem does it address and what will you produce?"
               className={INPUT_CLASS}
             />
           </label>
@@ -386,7 +393,7 @@ export function ProjectsPage() {
                   type="text"
                   value={skillsText}
                   onChange={(e) => setSkillsText(e.target.value)}
-                  placeholder="Python, REST APIs (FastAPI / Node), SQL & Databases"
+                  placeholder="Research, communication, design, analysis, or other relevant skills"
                   className={INPUT_CLASS}
                 />
               </label>
@@ -394,7 +401,7 @@ export function ProjectsPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="space-y-1 text-xs">
                   <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                    Repository URL (Optional)
+                    Repository / Source URL (Optional)
                   </span>
                   <input
                     type="url"
@@ -407,7 +414,7 @@ export function ProjectsPage() {
 
                 <label className="space-y-1 text-xs">
                   <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                    Demo URL (Optional)
+                    Portfolio / Demo URL (Optional)
                   </span>
                   <input
                     type="url"
@@ -421,13 +428,13 @@ export function ProjectsPage() {
 
               <label className="block space-y-1 text-xs">
                 <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                  Engineering Proof / Evidence Note
+                  Your Contribution / Evidence Note
                 </span>
                 <input
                   type="text"
                   value={evidenceSummary}
                   onChange={(e) => setEvidenceSummary(e.target.value)}
-                  placeholder="e.g., 12 pytest API tests passing, Dockerized Postgres setup"
+                  placeholder="Your actual work, review method, outcome, and limitations"
                   className={INPUT_CLASS}
                 />
               </label>

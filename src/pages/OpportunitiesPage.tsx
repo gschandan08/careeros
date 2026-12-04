@@ -10,19 +10,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AiDataNotice } from '../components/ui/AiDataNotice';
+import { OpportunityDiscovery } from '../components/practice/OpportunityDiscovery';
+import { OPPORTUNITY_CATEGORIES, deadlineReminder, safeWebUrl } from '../guidance/practice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import { matchOpportunitiesWithAI } from '../services/ai/engines';
 import type { EngineRun, OpportunityMatcherResult } from '../services/ai/types';
 import type { ApplicationStatus, OpportunityCategory } from '../types/career';
 
-const CATEGORIES: ('All' | OpportunityCategory)[] = [
-  'All',
-  'Internship',
-  'Hackathon',
-  'Scholarship',
-  'Competition',
-];
+const CATEGORIES: ('All' | OpportunityCategory)[] = ['All', ...OPPORTUNITY_CATEGORIES];
 
 const APP_STATUSES: ApplicationStatus[] = [
   'Saved',
@@ -51,23 +47,27 @@ export function OpportunitiesPage() {
 
   const [aiRun, setAiRun] = useState<EngineRun<OpportunityMatcherResult> | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiVersion, setAiVersion] = useState('');
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [title, setTitle] = useState('');
   const [organization, setOrganization] = useState('');
   const [category, setCategory] = useState<OpportunityCategory>('Internship');
-  const [mode, setMode] = useState('Remote');
+  const [mode, setMode] = useState('');
   const [deadline, setDeadline] = useState('');
   const [userUrl, setUserUrl] = useState('');
   const [minCgpa, setMinCgpa] = useState('');
-  const [skillsText, setSkillsText] = useState('Python, SQL & Databases');
+  const [skillsText, setSkillsText] = useState('');
+  const [formError, setFormError] = useState('');
   const [summary, setSummary] = useState('');
 
   const handleRunMatcher = async () => {
     setAiLoading(true);
+    const requestedVersion = dna.updatedAt;
     try {
       const result = await matchOpportunitiesWithAI(dna, { includeNonEligible: true });
       setAiRun(result);
+      setAiVersion(requestedVersion);
     } finally {
       setAiLoading(false);
     }
@@ -76,17 +76,26 @@ export function OpportunitiesPage() {
   const handleAddOpportunity = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (userUrl.trim() && !safeWebUrl(userUrl)) {
+      setFormError('Use an http or https posting URL without embedded credentials.');
+      return;
+    }
+    if (deadline && !deadlineReminder(deadline)) {
+      setFormError('Enter a valid calendar date for the personal deadline.');
+      return;
+    }
+    setFormError('');
     addCustomOpportunity({
       title: title.trim(),
       organization: organization.trim() || 'Personal Listing',
       category,
-      targetYears: [dna.academic.year],
+      targetYears: [],
       minCgpa: minCgpa ? Math.max(0, Math.min(10, Number(minCgpa))) : undefined,
       relevantSkills: skillsText
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
-      relevantTracks: [dna.targetTrackId],
+      relevantTracks: [],
       mode: mode.trim() || 'Unspecified',
       cycleNote: deadline ? `Personal deadline: ${deadline}` : 'Personal tracked opportunity',
       summary: summary.trim() || 'Added manually to your local CareerOS tracker.',
@@ -102,7 +111,8 @@ export function OpportunitiesPage() {
     setShowAddForm(false);
   };
 
-  const aiById = new Map((aiRun?.data.results ?? []).map((item) => [item.opportunity_id, item]));
+  const currentAiRun = aiVersion === dna.updatedAt ? aiRun : null;
+  const aiById = new Map((currentAiRun?.data.results ?? []).map((item) => [item.opportunity_id, item]));
 
   const filtered = opportunityMatches.filter((item) => {
     const catOk = selectedCategory === 'All' || item.opportunity.category === selectedCategory;
@@ -110,7 +120,8 @@ export function OpportunitiesPage() {
       !savedOnly ||
       dna.savedOpportunityIds.includes(item.opportunity.id) ||
       Boolean(dna.applicationTracker?.[item.opportunity.id]);
-    return catOk && savedOk;
+    const demoOk = !item.opportunity.isDemoSample || dna.isDemoPersona || dna.savedOpportunityIds.includes(item.opportunity.id) || Boolean(dna.applicationTracker?.[item.opportunity.id]);
+    return catOk && savedOk && demoOk;
   });
 
   return (
@@ -149,26 +160,24 @@ export function OpportunitiesPage() {
             <strong className="font-medium text-zinc-900 dark:text-zinc-100">
               Honest Data Boundary:
             </strong>{' '}
-            Built-in listings labeled <em>Demo Sample</em> are illustrative only with no live
-            deadlines or active hiring claims. Use <strong>Add Personal Listing</strong> to log real
-            internships, hackathons, or grants you find and track deadlines locally.
+            The official directory links to discovery portals, not live openings. Legacy listings labeled <em>Demo Sample</em> remain illustrative only, with no active hiring claims. Personal listings and requirements are user-supplied and unverified. Fit estimates are preparation signals, not employer eligibility or job offers. Use <strong>Add Personal Listing</strong> to track a real posting you find.
           </div>
         </div>
       </Card>
 
       {/* AI Matcher Summary Banner */}
-      {aiRun && (
+      {currentAiRun && (
         <Card className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-medium text-zinc-950 dark:text-zinc-100">
               <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               AI Opportunity Matcher (match-v1) Applied
             </div>
-            <Badge tone={aiRun.source === 'ai' ? 'emerald' : 'slate'}>
-              {aiRun.source === 'ai' ? 'AI Verified' : 'Deterministic Fallback'}
+            <Badge tone={currentAiRun.source === 'ai' ? 'emerald' : 'slate'}>
+              {currentAiRun.source === 'ai' ? 'AI Generated' : 'Deterministic Fallback'}
             </Badge>
           </div>
-          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{aiRun.data.data_caveat}</p>
+          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{currentAiRun.data.data_caveat}</p>
         </Card>
       )}
 
@@ -179,6 +188,8 @@ export function OpportunitiesPage() {
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
               Track a Personal Opportunity Locally
             </h2>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">Copy requirements from the actual posting. Leave CGPA and skills blank if unspecified; your own education and target career do not establish the host’s eligibility rules.</p>
+            {formError && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{formError}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="opp-title" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -190,7 +201,7 @@ export function OpportunitiesPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Summer Backend Intern 2027"
+                  placeholder="Role or event title from the actual posting"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -217,10 +228,7 @@ export function OpportunitiesPage() {
                   onChange={(e) => setCategory(e.target.value as OpportunityCategory)}
                   className={INPUT_CLASS}
                 >
-                  <option value="Internship">Internship</option>
-                  <option value="Hackathon">Hackathon</option>
-                  <option value="Scholarship">Scholarship</option>
-                  <option value="Competition">Competition</option>
+                  {OPPORTUNITY_CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -239,7 +247,7 @@ export function OpportunitiesPage() {
                 </div>
                 <div>
                   <label htmlFor="opp-cgpa" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Min CGPA
+                    Posting min CGPA
                   </label>
                   <input
                     id="opp-cgpa"
@@ -281,7 +289,7 @@ export function OpportunitiesPage() {
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="opp-skills" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Relevant Skills (comma-separated)
+                  Posting skills (comma-separated)
                 </label>
                 <input
                   id="opp-skills"
@@ -352,6 +360,8 @@ export function OpportunitiesPage() {
         </button>
       </div>
 
+      <OpportunityDiscovery category={selectedCategory} savedOnly={savedOnly} />
+
       {/* Opportunity Cards */}
       {filtered.length === 0 ? (
         <Card className="border-dashed p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
@@ -366,6 +376,9 @@ export function OpportunitiesPage() {
             const displayScore = aiMatch ? aiMatch.match_score : matchScore;
             const displayReasons = aiMatch ? aiMatch.match_reasons : reasons;
             const displayGaps = aiMatch ? aiMatch.gaps : gaps;
+            const postingUrl = safeWebUrl(opportunity.userUrl);
+            const userDeadline = trackerEntry?.deadline ?? opportunity.userDeadline;
+            const reminder = !opportunity.isDemoSample ? deadlineReminder(userDeadline) : undefined;
 
             return (
               <Card key={opportunity.id} hover className="p-5">
@@ -417,9 +430,9 @@ export function OpportunitiesPage() {
                     <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                       {opportunity.summary}
                     </p>
-                    {opportunity.userUrl && (
+                    {postingUrl && (
                       <a
-                        href={opportunity.userUrl}
+                        href={postingUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
@@ -449,7 +462,7 @@ export function OpportunitiesPage() {
                           if (nextStatus) {
                             updateApplicationStatus(opportunity.id, {
                               status: nextStatus,
-                              deadline: opportunity.userDeadline,
+                              deadline: trackerEntry?.deadline ?? opportunity.userDeadline,
                             });
                           }
                         }}
@@ -493,6 +506,18 @@ export function OpportunitiesPage() {
                     </div>
                   </div>
                 </div>
+
+                {!opportunity.isDemoSample && (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1 text-xs"><span>Personal deadline for {opportunity.title}</span>
+                      <input type="date" value={userDeadline ?? ''} onChange={(event) => updateApplicationStatus(opportunity.id, { status: trackerEntry?.status ?? 'Saved', deadline: event.target.value })} className={INPUT_CLASS} />
+                      {reminder && <span className="block text-amber-800 dark:text-amber-300">{reminder.label}</span>}
+                    </label>
+                    <label className="block space-y-1 text-xs"><span>Application notes for {opportunity.title}</span>
+                      <textarea rows={2} maxLength={2000} value={trackerEntry?.notes ?? ''} onChange={(event) => updateApplicationStatus(opportunity.id, { status: trackerEntry?.status ?? 'Saved', notes: event.target.value })} placeholder="Requirements to verify, preparation tasks, or follow-up notes" className={INPUT_CLASS} />
+                    </label>
+                  </div>
+                )}
 
                 {/* Match Breakdown */}
                 <div className="mt-4 grid gap-3 border-t border-zinc-200 pt-3.5 dark:border-zinc-800 sm:grid-cols-2">

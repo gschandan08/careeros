@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Database, Plus, Sparkles, X } from 'lucide-react';
 import { Badge, Button, Card } from '../components/ui/Card';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { ARJUN_DEMO_PERSONA, CAREER_TRACKS } from '../data/demoPersona';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import type { PersonalDetails, SkillCategory, SkillItem } from '../types/career';
+import { GuidanceForm } from '../components/guidance/GuidanceForm';
+import { CATALOG, findCareer } from '../guidance/catalog';
+import { getGuidance, rankCareers } from '../guidance/engine';
+import { STAGES, type GuidanceProfile } from '../guidance/types';
 import { levelFromProficiency } from '../utils/careerCalculations';
 
 interface OnboardingPageProps {
@@ -12,20 +16,13 @@ interface OnboardingPageProps {
   onCancel: () => void;
 }
 
-const INTEREST_OPTIONS = [
-  'Backend Development',
-  'AI',
-  'Data',
-  'Full-Stack Web',
-  'UI & Frontend',
-  'Systems',
-  'Cloud',
-  'DevOps',
-  'APIs',
-  'Product Engineering',
-];
-
 const QUICK_SKILLS: { name: string; category: SkillCategory }[] = [
+  { name: 'Communication', category: 'Professional Practice' },
+  { name: 'Research Methods', category: 'Professional Practice' },
+  { name: 'Drawing & Visual Thinking', category: 'Professional Practice' },
+  { name: 'Financial Literacy', category: 'Professional Practice' },
+  { name: 'Problem Solving', category: 'Professional Practice' },
+  { name: 'Teamwork', category: 'Professional Practice' },
   { name: 'Python', category: 'Languages' },
   { name: 'C', category: 'Languages' },
   { name: 'JavaScript / TypeScript', category: 'Web & Frontend' },
@@ -45,52 +42,48 @@ const INPUT_CLASS =
 export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
   const { dna, completeOnboarding } = useCareerDNA();
 
+  const fresh = dna.isDemoPersona || (!dna.onboardingCompleted && !dna.name.trim() && dna.skills.length === 0 && dna.interests.length === 0);
   const [step, setStep] = useState(1);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { headingRef.current?.focus(); }, [step]);
+  const [guidance, setGuidance] = useState<GuidanceProfile>(() => fresh
+    ? { stage: 'class10', stream: 'undecided', subjects: [], strengths: [], interests: [], budget: 'unspecified' }
+    : getGuidance(dna));
 
-  const [name, setName] = useState(dna.isDemoPersona ? '' : dna.name);
-  const [degree, setDegree] = useState(dna.academic.degree || 'B.Tech');
-  const [branch, setBranch] = useState(dna.academic.branch || 'CSE');
-  const [year, setYear] = useState(dna.academic.year || 'Second year');
-  const [cgpa, setCgpa] = useState(String(dna.academic.cgpa || 7.5));
+  const [name, setName] = useState(fresh ? '' : dna.name);
+  const [degree, setDegree] = useState(fresh ? '' : dna.academic.degree);
+  const [branch, setBranch] = useState(fresh ? '' : dna.academic.branch);
+  const [year, setYear] = useState(fresh ? '' : dna.academic.year);
+  const [cgpa, setCgpa] = useState(fresh ? '' : String(dna.academic.cgpa));
   const [institution, setInstitution] = useState(
-    dna.isDemoPersona ? '' : dna.academic.institution
+    fresh ? '' : dna.academic.institution
   );
-  const [email, setEmail] = useState(dna.isDemoPersona ? '' : (dna.personalDetails?.email ?? ''));
-  const [phone, setPhone] = useState(dna.isDemoPersona ? '' : (dna.personalDetails?.phone ?? ''));
+  const [email, setEmail] = useState(fresh ? '' : (dna.personalDetails?.email ?? ''));
+  const [phone, setPhone] = useState(fresh ? '' : (dna.personalDetails?.phone ?? ''));
   const [location, setLocation] = useState(
-    dna.isDemoPersona ? '' : (dna.personalDetails?.location ?? '')
+    fresh ? '' : (dna.personalDetails?.location ?? '')
   );
   const [githubUrl, setGithubUrl] = useState(
-    dna.isDemoPersona ? '' : (dna.personalDetails?.githubUrl ?? '')
+    fresh ? '' : (dna.personalDetails?.githubUrl ?? '')
   );
   const [linkedinUrl, setLinkedinUrl] = useState(
-    dna.isDemoPersona ? '' : (dna.personalDetails?.linkedinUrl ?? '')
+    fresh ? '' : (dna.personalDetails?.linkedinUrl ?? '')
   );
 
-  const [interests, setInterests] = useState<string[]>(dna.interests);
-  const [targetTrackId, setTargetTrackId] = useState(dna.targetTrackId);
-  const [primaryGoal, setPrimaryGoal] = useState(dna.isDemoPersona ? '' : dna.primaryGoal);
-  const [dailyStudyHours, setDailyStudyHours] = useState(dna.dailyStudyHours || 2);
-  const [targetDate, setTargetDate] = useState(dna.personalDetails?.targetDate ?? '');
+  const [targetTrackId, setTargetTrackId] = useState(fresh ? 'exploring' : dna.targetTrackId);
+  const [primaryGoal, setPrimaryGoal] = useState(fresh ? '' : dna.primaryGoal);
+  const [dailyStudyHours, setDailyStudyHours] = useState(fresh ? 1 : dna.dailyStudyHours || 1);
+  const [targetDate, setTargetDate] = useState(fresh ? '' : dna.personalDetails?.targetDate ?? '');
   const [modePreference, setModePreference] = useState<PersonalDetails['modePreference']>(
-    dna.personalDetails?.modePreference ?? 'flexible'
+    fresh ? 'flexible' : dna.personalDetails?.modePreference ?? 'flexible'
   );
 
-  const [skills, setSkills] = useState<SkillItem[]>(
-    dna.isDemoPersona
-      ? [
-          {
-            id: 'sk-init-python',
-            name: 'Python',
-            category: 'Languages',
-            level: 'Beginner',
-            proficiency: 40,
-            notes: '',
-          },
-        ]
-      : dna.skills
-  );
+  const [skills, setSkills] = useState<SkillItem[]>(fresh ? [] : dna.skills);
   const [customSkillName, setCustomSkillName] = useState('');
+  const selectedCareerForSkills = findCareer(targetTrackId);
+  const quickSkills = selectedCareerForSkills
+    ? selectedCareerForSkills.skills.map((skillName) => QUICK_SKILLS.find((skill) => skill.name.toLowerCase() === skillName.toLowerCase()) ?? { name: skillName, category: 'Professional Practice' as SkillCategory })
+    : QUICK_SKILLS.slice(0, 6);
 
   const handlePrefillDemo = () => {
     setName(ARJUN_DEMO_PERSONA.name);
@@ -99,18 +92,18 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
     setYear(ARJUN_DEMO_PERSONA.academic.year);
     setCgpa(String(ARJUN_DEMO_PERSONA.academic.cgpa));
     setInstitution(ARJUN_DEMO_PERSONA.academic.institution);
+    setEmail(ARJUN_DEMO_PERSONA.personalDetails?.email ?? '');
+    setPhone(ARJUN_DEMO_PERSONA.personalDetails?.phone ?? '');
+    setGithubUrl(ARJUN_DEMO_PERSONA.personalDetails?.githubUrl ?? '');
+    setLinkedinUrl(ARJUN_DEMO_PERSONA.personalDetails?.linkedinUrl ?? '');
+    setTargetDate(ARJUN_DEMO_PERSONA.personalDetails?.targetDate ?? '');
+    setModePreference(ARJUN_DEMO_PERSONA.personalDetails?.modePreference ?? 'flexible');
     setLocation(ARJUN_DEMO_PERSONA.personalDetails?.location ?? 'Hyderabad, India');
-    setInterests(ARJUN_DEMO_PERSONA.interests);
+    setGuidance(getGuidance(ARJUN_DEMO_PERSONA));
     setTargetTrackId(ARJUN_DEMO_PERSONA.targetTrackId);
     setPrimaryGoal(ARJUN_DEMO_PERSONA.primaryGoal);
     setDailyStudyHours(ARJUN_DEMO_PERSONA.dailyStudyHours);
     setSkills(ARJUN_DEMO_PERSONA.skills);
-  };
-
-  const toggleInterest = (item: string) => {
-    setInterests((prev) =>
-      prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
-    );
   };
 
   const toggleQuickSkill = (nameToToggle: string, category: SkillCategory) => {
@@ -144,7 +137,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
       {
         id: `sk-${Date.now()}`,
         name: trimmed,
-        category: 'Languages',
+        category: 'Professional Practice',
         level: 'Beginner',
         proficiency: 40,
         notes: '',
@@ -162,12 +155,13 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
   };
 
   const handleFinish = () => {
-    const parsedCgpa = Math.max(0, Math.min(10, Number(cgpa) || 7.5));
-    const selectedTrack = CAREER_TRACKS.find((t) => t.id === targetTrackId) ?? CAREER_TRACKS[0];
+    const parsedCgpa = Math.max(0, Math.min(10, Number(cgpa) || 0));
+    const selectedCareer = findCareer(targetTrackId);
+    const selectedTrack = CAREER_TRACKS.find((track) => track.id === targetTrackId);
     completeOnboarding({
       name: name.trim() || 'Student',
-      degree: degree.trim() || 'B.Tech',
-      branch: branch.trim() || 'CSE',
+      degree: degree.trim() || STAGES[guidance.stage],
+      branch: branch.trim(),
       year,
       cgpa: parsedCgpa,
       institution: institution.trim(),
@@ -180,9 +174,10 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
         modePreference,
         targetDate: targetDate || undefined,
       },
-      interests: interests.length > 0 ? interests : [selectedTrack.idealForInterests[0]],
-      primaryGoal: primaryGoal.trim() || `Secure an internship in ${selectedTrack.title}`,
-      targetTrackId: selectedTrack.id,
+      interests: guidance.interests,
+      guidance,
+      primaryGoal: primaryGoal.trim() || (targetTrackId === 'exploring' ? 'Explore suitable education and career options' : `Explore a pathway towards ${selectedCareer?.title ?? selectedTrack?.title ?? 'my selected career'}`),
+      targetTrackId,
       dailyStudyHours,
       skills,
     });
@@ -234,15 +229,16 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                   <Database className="h-3 w-3" />
                   Stored locally in your browser
                 </Badge>
-                <h1 className="mt-3 text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                <h1 ref={headingRef} tabIndex={-1} className="mt-3 text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                   Personal &amp; Academic Baseline
                 </h1>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                  Your personal contact details stay strictly on this device for your profile,
+                  Start with your own background, or explicitly choose Prefill Demo. Your contact details stay on this device for your profile,
                   resume export, and tracking—they are stripped before any AI call.
                 </p>
               </div>
 
+              <GuidanceForm value={guidance} onChange={setGuidance} section="education" prefix="onboarding" />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="onb-name" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -266,15 +262,21 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     type="text"
                     value={institution}
                     onChange={(e) => setInstitution(e.target.value)}
-                    placeholder="e.g., NIT Warangal / VNR VJIET"
+                    placeholder="School, college or training provider (optional)"
                     className={INPUT_CLASS}
                   />
                 </div>
                 <div>
                   <label htmlFor="onb-degree" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Education Stage / Degree
+                    Current qualification / degree (optional)
                   </label>
                   <select id="onb-degree" value={degree} onChange={(e) => setDegree(e.target.value)} className={INPUT_CLASS}>
+                    <option value="">Not specified</option>
+                    <option value="ITI">ITI / vocational certificate</option>
+                    <option value="BA">BA / arts degree</option>
+                    <option value="B.Com">B.Com / commerce degree</option>
+                    <option value="Other">Other qualification</option>
+                    {!fresh && !["ITI", "BA", "B.Com", "Other", "Class 10", "Intermediate (PCM / MPC)", "Intermediate (BiPC / Commerce)", "Polytechnic Diploma", "B.Tech", "B.E.", "B.Sc", "BCA", "M.Tech", "MCA", "PhD"].includes(dna.academic.degree) && <option value={dna.academic.degree}>{dna.academic.degree}</option>}
                     <option value="Class 10">Class 10 (Board / Stream Selection)</option>
                     <option value="Intermediate (PCM / MPC)">Intermediate (11th–12th · PCM / MPC)</option>
                     <option value="Intermediate (BiPC / Commerce)">Intermediate (11th–12th · BiPC / Commerce)</option>
@@ -297,7 +299,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     type="text"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    placeholder="e.g., CSE, ECE, IT, AI & DS"
+                    placeholder="e.g., commerce, biology, fine arts, electrical trade"
                     className={INPUT_CLASS}
                   />
                 </div>
@@ -306,6 +308,8 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     Year of Study
                   </label>
                   <select id="onb-year" value={year} onChange={(e) => setYear(e.target.value)} className={INPUT_CLASS}>
+                    <option value="">Not specified</option>
+                    {!fresh && !["Class 10", "Class 11", "Class 12", "First year", "Second year", "Third year", "Final year"].includes(dna.academic.year) && <option value={dna.academic.year}>{dna.academic.year}</option>}
                     <option value="Class 10">Class 10</option>
                     <option value="Class 11">Class 11 / Inter 1st Year</option>
                     <option value="Class 12">Class 12 / Inter 2nd Year</option>
@@ -317,7 +321,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                 </div>
                 <div>
                   <label htmlFor="onb-cgpa" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Current CGPA (0–10)
+                    Current CGPA (0–10, optional; leave blank if not applicable)
                   </label>
                   <input
                     id="onb-cgpa"
@@ -410,72 +414,27 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
           {step === 2 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                <h1 ref={headingRef} tabIndex={-1} className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                   Direction, Goal &amp; Study Capacity
                 </h1>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                  Pick a starting career track—you can switch or run the Career Clarity Quiz anytime.
+                  Reflect on your interests, strengths and actual subject background. Keep exploring or choose a starting direction; you can change it anytime.
                 </p>
               </div>
 
-              <div>
-                <div className="mb-2 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Areas of Interest
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {INTEREST_OPTIONS.map((item) => {
-                    const selected = interests.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => toggleInterest(item)}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                          selected
-                            ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
-                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900'
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-2 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Target Engineering Track
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {CAREER_TRACKS.map((track) => {
-                    const active = targetTrackId === track.id;
-                    return (
-                      <button
-                        key={track.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setTargetTrackId(track.id)}
-                        className={`rounded-xl border p-3.5 text-left transition-colors ${
-                          active
-                            ? 'border-indigo-600 bg-indigo-50/60 dark:border-indigo-400 dark:bg-indigo-500/10'
-                            : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-medium text-zinc-950 dark:text-zinc-100">
-                            {track.title}
-                          </span>
-                          {active && <Check className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />}
-                        </div>
-                        <p className="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
-                          {track.tagline}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
+              <GuidanceForm value={guidance} onChange={setGuidance} section="assessment" prefix="onboarding" />
+              <div className="space-y-3">
+                <label htmlFor="onb-target-career" className="block text-xs font-medium">Target career — your choice, not an automatic assignment</label>
+                <select id="onb-target-career" value={targetTrackId} onChange={(event) => setTargetTrackId(event.target.value)} className={INPUT_CLASS}>
+                  <option value="exploring">Still exploring / undecided</option>
+                  {CATALOG.map((career) => <option key={career.id} value={career.id}>{career.domain} — {career.title}</option>)}
+                  {CAREER_TRACKS.filter((track) => !findCareer(track.id)).map((track) => <option key={track.id} value={track.id}>{track.title} (legacy technical track)</option>)}
+                </select>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">Explore all domains regardless of your stream. Recommendations are self-report alignment hypotheses, not aptitude scores or admission guarantees.</p>
+                {(guidance.interests.length + guidance.strengths.length + guidance.subjects.length > 0) && <div className="space-y-2">
+                  <h2 className="text-sm font-medium">Starting options based on your answers</h2>
+                  {rankCareers(guidance).slice(0, 3).map(({ career, reasons }) => <div key={career.id} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"><h3 className="text-sm font-semibold">{career.title}</h3><ul className="mt-1 list-disc pl-4 text-xs text-zinc-600 dark:text-zinc-400">{reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul><Button type="button" size="sm" variant="secondary" className="mt-2" onClick={() => setTargetTrackId(career.id)} disabled={targetTrackId === career.id}>{targetTrackId === career.id ? 'Selected' : `Choose ${career.title}`}</Button></div>)}
+                </div>}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -488,7 +447,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                     type="text"
                     value={primaryGoal}
                     onChange={(e) => setPrimaryGoal(e.target.value)}
-                    placeholder="e.g., Land a summer backend internship in 2027"
+                    placeholder="e.g., Compare design courses or prepare for a healthcare pathway"
                     className={INPUT_CLASS}
                   />
                 </div>
@@ -547,17 +506,17 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
           {step === 3 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                <h1 ref={headingRef} tabIndex={-1} className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                   Current Skills (Self-Reported)
                 </h1>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                  Select skills you have already practiced. Unselected skills remain honest
+                  No skills are assumed. Select only skills you have already practiced. Unselected skills remain honest
                   &ldquo;unknowns&rdquo; rather than assuming zero.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {QUICK_SKILLS.map((sk) => {
+                {quickSkills.map((sk) => {
                   const selected = skills.some(
                     (item) => item.name.toLowerCase() === sk.name.toLowerCase()
                   );
@@ -591,7 +550,7 @@ export function OnboardingPage({ onComplete, onCancel }: OnboardingPageProps) {
                       addCustomSkill();
                     }
                   }}
-                  placeholder="Add another skill (e.g., Java, React, C++)"
+                  placeholder="Add another skill (e.g., writing, first aid, bookkeeping)"
                   className={INPUT_CLASS}
                 />
                 <Button type="button" variant="secondary" onClick={addCustomSkill}>

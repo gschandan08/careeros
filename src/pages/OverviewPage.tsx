@@ -12,11 +12,9 @@ import {
 } from 'lucide-react';
 import { ReadinessGauge } from '../components/charts/ReadinessGauge';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
-import {
-  getIndiaPathway,
-  getStageProgressStatus,
-  resolvePathwaySelection,
-} from '../data/indiaPathways';
+import { findCareer } from '../guidance/catalog';
+import { evaluateRoute, getGuidance } from '../guidance/engine';
+import { STAGES } from '../guidance/types';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import type { AppRoute } from '../types/career';
 import { buildTodayStudyPlan, estimateWeeksToComplete } from '../utils/careerCalculations';
@@ -35,17 +33,9 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
   const estWeeks = estimateWeeksToComplete(remainingHours, dna.dailyStudyHours);
   const todayPlan = buildTodayStudyPlan(dna);
   const trackedAppsCount = Object.keys(dna.applicationTracker ?? {}).length;
-  const pathwaySelection = resolvePathwaySelection(dna);
-  const activePathway = getIndiaPathway(pathwaySelection.routeId);
-  const currentStageIdx = Math.max(
-    0,
-    activePathway.stages.findIndex((s) => s.id === pathwaySelection.currentStageId)
-  );
-  const targetStageIdx = Math.max(
-    currentStageIdx,
-    activePathway.stages.findIndex((s) => s.id === pathwaySelection.targetStageId)
-  );
-  const currentStage = activePathway.stages[currentStageIdx] ?? activePathway.stages[0];
+  const profile = getGuidance(dna);
+  const goal = findCareer(dna.targetTrackId);
+  const route = goal?.routes.find(r => r.id === dna.educationRouteId) ?? goal?.routes[0];
   const hasPersonalContact = Boolean(
     dna.personalDetails?.email || dna.personalDetails?.githubUrl || dna.personalDetails?.location
   );
@@ -53,7 +43,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title={`Welcome, ${dna.name}`}
+        title={dna.name ? `Welcome, ${dna.name}` : 'Your career workspace'}
         subtitle={`${dna.academic.degree} ${dna.academic.branch} · ${dna.academic.year} · Targeting ${targetTrack.title}`}
         action={
           <div className="flex flex-wrap gap-2">
@@ -126,57 +116,25 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
                   </h2>
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  {activePathway.title}
+                  {STAGES[profile.stage]} · {goal?.title ?? 'No career selected yet'}
                 </p>
               </div>
-              <Button variant="secondary" size="sm" onClick={() => onNavigate('roadmap')}>
-                Open Full Pathway &amp; Exams
-                <ArrowRight className="h-3.5 w-3.5" />
+              <Button variant="secondary" size="sm" onClick={() => onNavigate(goal ? 'roadmap' : 'discover')}>
+                {goal ? 'Open Full Pathway & Exams' : 'Compare careers'} <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-1.5">
-              {activePathway.stages.map((stage, idx) => {
-                const status = getStageProgressStatus(idx, currentStageIdx, targetStageIdx);
-                const tone =
-                  status === 'completed'
-                    ? 'emerald'
-                    : status === 'current'
-                      ? 'blue'
-                      : 'slate';
-                return (
-                  <div key={stage.id} className="flex items-center gap-1.5">
-                    <Badge tone={tone}>
-                      {status === 'completed' && <CheckCircle2 className="h-3 w-3" />}
-                      {stage.shortLabel}
-                      {status === 'current' ? ' · Now' : ''}
-                    </Badge>
-                    {idx < activePathway.stages.length - 1 && (
-                      <ArrowRight className="h-3 w-3 text-zinc-400" aria-hidden="true" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-3.5 grid gap-2.5 border-t border-zinc-200 pt-3 text-xs sm:grid-cols-2 dark:border-zinc-800">
-              <div>
-                <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                  Next Key Exam ({currentStage.shortLabel}):{' '}
-                </span>
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                  {currentStage.entranceExams[0]?.name ?? 'See full roadmap'}
-                </span>
+            {goal && route ? (
+              <div className="mt-4 space-y-2 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+                <Badge tone="blue">{evaluateRoute(profile, route).label}</Badge>
+                <h3 className="font-semibold">{route.title}</h3>
+                <p>{route.steps[0]}</p>
+                <p className="text-xs text-zinc-600 dark:text-zinc-300">Work to try: {goal.project.title}</p>
               </div>
-              <div>
-                <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                  Internship / Job Exit:{' '}
-                </span>
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                  {currentStage.jobExitPoints[0]?.label ?? 'See full roadmap'}
-                </span>
-              </div>
-            </div>
+            ) : <p className="mt-3 text-sm">Start with what you enjoy. Compare the subjects, qualifications and work involved in two different careers before choosing one.</p>}
+            {!!dna.milestoneHistory?.length && <details className="mt-4 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+              <summary className="cursor-pointer font-medium">Previous milestone progress ({dna.milestoneHistory.length})</summary>
+              <ul className="mt-2 space-y-1">{dna.milestoneHistory.map(m => <li key={m.id}>{m.title} · {m.status.replace('_', ' ')}</li>)}</ul>
+            </details>}
           </Card>
 
           <Card className="p-5 sm:p-6">

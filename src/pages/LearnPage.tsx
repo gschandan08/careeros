@@ -12,6 +12,8 @@ import {
 import { AiDataNotice } from '../components/ui/AiDataNotice';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { useCareerDNA } from '../hooks/useCareerDNA';
+import { LearningPractice } from '../components/practice/LearningPractice';
+import { findCareer } from '../guidance/catalog';
 import { analyzeSkillGaps } from '../services/ai/engines';
 import type { EngineRun, SkillGapResult } from '../services/ai/types';
 import type { LearningStatus, SkillCategory } from '../types/career';
@@ -23,8 +25,9 @@ export function LearnPage() {
   const { dna, targetTrack, readiness, upsertSkill, removeSkill, updateLearningModule } =
     useCareerDNA();
 
+  const career = findCareer(dna.targetTrackId);
   const [newSkillName, setNewSkillName] = useState('');
-  const [newSkillCategory, setNewSkillCategory] = useState<SkillCategory>('Backend & APIs');
+  const [newSkillCategory, setNewSkillCategory] = useState<SkillCategory>('Professional Practice');
   const [newSkillProficiency, setNewSkillProficiency] = useState(40);
   const [gapResult, setGapResult] = useState<EngineRun<SkillGapResult> | null>(null);
   const [gapVersion, setGapVersion] = useState('');
@@ -78,6 +81,7 @@ export function LearnPage() {
         }
       />
       <AiDataNotice />
+      <LearningPractice />
 
       {showGapResult && gapResult && (
         <Card className="p-5 sm:p-6">
@@ -90,7 +94,7 @@ export function LearnPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={gapResult.source === 'ai' ? 'emerald' : 'slate'}>
-                {gapResult.source === 'ai' ? 'AI Verified' : 'Deterministic Fallback'}
+                {gapResult.source === 'ai' ? 'AI Generated' : 'Deterministic Fallback'}
               </Badge>
               <Badge tone={gapResult.data.overall_status === 'needs_more_data' ? 'amber' : 'blue'}>
                 {gapResult.data.overall_status.replaceAll('_', ' ')}
@@ -178,7 +182,9 @@ export function LearnPage() {
                   onClick={() =>
                     upsertSkill({
                       name: sk,
-                      category: sk.includes('SQL')
+                      category: career && !/technology|engineering/i.test(career.domain)
+                        ? 'Professional Practice'
+                        : sk.includes('SQL')
                         ? 'Databases'
                         : sk.includes('API')
                           ? 'Backend & APIs'
@@ -220,7 +226,7 @@ export function LearnPage() {
             aria-label="New skill name"
             value={newSkillName}
             onChange={(e) => setNewSkillName(e.target.value)}
-            placeholder="Add a skill (e.g., FastAPI, PostgreSQL, Docker)"
+            placeholder="Add a skill (e.g., research, communication, design, SQL)"
             className={`${INPUT_CLASS} sm:col-span-5`}
           />
           <select
@@ -229,6 +235,7 @@ export function LearnPage() {
             onChange={(e) => setNewSkillCategory(e.target.value as SkillCategory)}
             className={`${INPUT_CLASS} sm:col-span-3`}
           >
+            <option value="Professional Practice">Professional Practice</option>
             <option value="Languages">Languages</option>
             <option value="Backend & APIs">Backend &amp; APIs</option>
             <option value="Databases">Databases</option>
@@ -404,6 +411,7 @@ export function LearnPage() {
                           <button
                             key={status}
                             type="button"
+                            aria-pressed={mod.status === status}
                             onClick={() => updateLearningModule(mod.id, { status })}
                             className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                               mod.status === status

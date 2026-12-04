@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { Card } from './Card';
 
@@ -27,6 +27,7 @@ export function ModalDialog({
   maxWidthClassName = 'max-w-lg',
 }: ModalDialogProps) {
   const titleId = useId();
+  const closeFromKeyboard = useEffectEvent(onClose);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -45,7 +46,7 @@ export function ModalDialog({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        closeFromKeyboard();
         return;
       }
 
@@ -71,7 +72,7 @@ export function ModalDialog({
       document.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -90,7 +91,7 @@ export function ModalDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`w-full ${maxWidthClassName} focus:outline-none`}
+        className={`max-h-[90dvh] w-full overflow-y-auto ${maxWidthClassName} focus:outline-none`}
       >
         <Card className="p-6 shadow-xl">
           <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">

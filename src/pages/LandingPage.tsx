@@ -7,7 +7,7 @@ import {
   Database,
   FolderGit2,
   Map,
-  ShieldCheck,
+  Route,
   UserCheck,
 } from 'lucide-react';
 import { Badge, Button, Card } from '../components/ui/Card';
@@ -30,13 +30,13 @@ const MODULES: {
   {
     id: 'discover',
     title: 'Discover & Clarity Quiz',
-    desc: 'Compare engineering tracks against your real interests, coursework, and hands-on experiments.',
+    desc: 'Compare careers across streams using your interests, strengths and subjects.',
     icon: Compass,
   },
   {
     id: 'roadmap',
     title: 'Adaptive Roadmap',
-    desc: 'Week-by-week plans paced to your realistic study hours with a built-in 15% debugging buffer.',
+    desc: 'Week-by-week plans paced to your realistic study hours with room for practice and revision.',
     icon: Map,
   },
   {
@@ -78,6 +78,8 @@ export function LandingPage({
 }: LandingPageProps) {
   const { dna, readiness, loadDemoPersona } = useCareerDNA();
 
+  const showDemoEntry = dna.isDemoPersona || (!dna.onboardingCompleted && !dna.name.trim() && !dna.activities.length && !dna.projects.length && !dna.agentMessages?.length && dna.targetTrackId === 'exploring');
+
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 transition-colors dark:bg-zinc-950 dark:text-zinc-100">
       <header className="sticky top-0 z-20 border-b border-zinc-200 bg-zinc-50/90 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90">
@@ -99,55 +101,55 @@ export function LandingPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
-        <div className="max-w-3xl space-y-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
+        <section className="grid items-center gap-8 lg:grid-cols-[1.35fr_1fr]" aria-labelledby="welcome-title">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="blue">Career Operating System</Badge>
-            <Badge tone="slate">Post-10th India Pathway · 10th → B.Tech → M.Tech → PhD</Badge>
-            <Badge tone="slate">
-              <Database className="h-3 w-3" />
-              Local-First Career DNA
-            </Badge>
-            <Badge tone="emerald">
-              <ShieldCheck className="h-3 w-3" />
-              5 Validated AI Engines
-            </Badge>
+            <Badge tone="blue">Career guidance · India</Badge>
+            <Badge tone="slate"><Database className="h-3 w-3" /> Local-first profile</Badge>
           </div>
-
-          <h1 className="text-4xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
-            Your career isn&apos;t a checklist. It&apos;s a connected system.
+          <h1 id="welcome-title" className="max-w-xl text-4xl font-semibold leading-tight tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+            What comes after Class 10? Find a path that fits you.
           </h1>
-
-          <p className="text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
-            Built for Indian students from Class 10 through Intermediate/Diploma, entrance exams
-            (JEE, EAPCET, ECET, GATE), B.Tech/UG internships &amp; job exits, M.Tech, and PhD.
-            CareerOS connects academic pathways, skill gaps, projects, opportunities, and an AI
-            Career Agent through one shared{' '}
-            <strong className="font-medium text-zinc-900 dark:text-zinc-100">Career DNA</strong>{' '}
-            stored privately in your browser.
+          <p className="max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-300">
+            Compare streams, degrees and hands-on routes. See what a career involves, what it asks of you, and one thing you can try this week. Already studying or working? Start from where you are.
           </p>
-
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Button size="lg" onClick={onStartOnboarding}>
-              {dna.isDemoPersona ? 'Build Your Personal Career DNA' : 'Edit Your Career DNA'}
+              {showDemoEntry ? 'Build Your Personal Career DNA' : 'Edit Your Career DNA'}
               <ArrowRight className="h-4 w-4" />
             </Button>
             <Button
               variant="secondary"
               size="lg"
               onClick={() => {
-                if (dna.isDemoPersona) {
+                if (showDemoEntry) {
                   loadDemoPersona();
                 }
                 onExploreDemo();
               }}
             >
-              {dna.isDemoPersona
+              {showDemoEntry
                 ? 'Explore Demo Workspace (Arjun)'
-                : `Continue as ${dna.name} (${readiness.overallScore}/100)`}
+                : `Continue ${dna.name ? `as ${dna.name}` : 'in your workspace'} (${readiness.overallScore}/100)`}
             </Button>
           </div>
         </div>
+
+        <aside aria-label="How a career plan works" className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-6 dark:border-indigo-900 dark:bg-indigo-950/30">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-800 dark:text-indigo-200"><Route className="h-4 w-4" /> A path, not a prediction</div>
+          <ol className="mt-5 space-y-4 border-l border-indigo-300 pl-5 dark:border-indigo-700">
+            {[
+              ['Choose a starting point', 'Class 10, college, vocational training or work.'],
+              ['Compare the routes', 'See prerequisites, entrance exams and alternatives.'],
+              ['Try the work', 'Make a small project before committing to a degree.'],
+            ].map(([title, detail]) => <li className="relative" key={title}>
+              <span aria-hidden="true" className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full bg-indigo-600 dark:bg-indigo-400" />
+              <span className="block text-sm font-semibold">{title}</span><span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-300">{detail}</span>
+            </li>)}
+          </ol>
+        </aside>
+        </section>
 
         <div className="mt-14 grid gap-4 sm:grid-cols-3">
           <Card className="p-5">
@@ -174,7 +176,7 @@ export function LandingPage({
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
               Every AI provider response is validated for math, catalog IDs, and honesty rules—and falls
-              back cleanly when offline so every module remains functional 100% of the time.
+              back to labeled local guidance when a provider is unavailable.
             </p>
           </Card>
 

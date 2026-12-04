@@ -3,11 +3,11 @@ import { expect, test } from '@playwright/test';
 
 test('landing page has a clear main landmark and no axe WCAG A/AA violations', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText("Your career isn't a checklist");
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('What comes after Class 10?');
   await expect(page.getByRole('main')).toHaveCount(1);
 
   const accessibility = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
   expect(accessibility.violations).toEqual([]);
 });
@@ -32,7 +32,7 @@ test('student can enter the demo, reach the AI agent, and receive a clearly labe
   await expect(page.getByText(/AI provider is not configured/i)).toBeVisible();
 
   const accessibility = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
   expect(accessibility.violations).toEqual([]);
 });
@@ -62,7 +62,7 @@ test('workspace skip link reaches main content and mobile navigation is labeled'
 });
 
 test('representative onboarding steps and workspace routes have no axe WCAG A/AA violations', async ({ page }) => {
-  const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+  const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
   const failures: { route: string; violations: { id: string; impact: string | null; nodes: string[] }[] }[] = [];
 
   await page.goto('/#onboarding');
@@ -146,8 +146,9 @@ test('student can validate, escape, and create a project in the accessible modal
   await expect(page.getByRole('heading', { name: 'Distributed Rate Limiter' })).toBeVisible();
 });
 
-test('student can explore Post-10th India Pathway stages, exams, job exits, and persist selections', async ({ page }) => {
-  await page.goto('/#dashboard');
+test('engineering demo keeps its Post-10th pathway, exams, job exits, and saved selections', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Explore Demo Workspace (Arjun)' }).click();
   await expect(page.getByRole('heading', { name: 'Post-10th India Academic & Career Pathway' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Open Full Pathway & Exams' }).click();
@@ -157,7 +158,7 @@ test('student can explore Post-10th India Pathway stages, exams, job exits, and 
   await page.getByLabel('Planned academic horizon').selectOption('phd');
   await page.getByRole('button', { name: /M\.Tech \/ MS/i }).click();
   await expect(page.getByRole('heading', { name: /Stage 4: Postgraduate Specialization/i })).toBeVisible();
-  await expect(page.getByText(/Unlocks: IITs, IISc Bengaluru, NITs/i)).toBeVisible();
+  await expect(page.getByText(/Options to investigate: IITs, IISc Bengaluru, NITs/i)).toBeVisible();
   await expect(page.getByText(/Specialized Industry \/ R&D Job Exit/i)).toBeVisible();
 
   // Add the stage milestone directly into Roadmap and verify localStorage persistence across reload
@@ -169,7 +170,7 @@ test('student can explore Post-10th India Pathway stages, exams, job exits, and 
   await expect(page.getByText('Plan GATE CS/DA Core Subjects & Shortlist M.Tech / MS Specializations')).toBeVisible();
 
   const accessibility = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
   expect(accessibility.violations).toEqual([]);
 });

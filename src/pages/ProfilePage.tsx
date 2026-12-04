@@ -24,6 +24,9 @@ import { Badge, Button, Card, SectionHeader } from '../components/ui/Card';
 import { INTERVIEW_PREP_QUESTIONS } from '../data/demoPersona';
 import { useCareerDNA } from '../hooks/useCareerDNA';
 import type { AchievementItem, AppRoute, PersonalDetails } from '../types/career';
+import { ProfessionalPractice } from '../components/practice/ProfessionalPractice';
+import { safeWebUrl } from '../guidance/practice';
+import { STAGES, STREAMS } from '../guidance/types';
 import { generateLinkedInCopy, generateResumeMarkdown } from '../utils/careerCalculations';
 
 interface ProfilePageProps {
@@ -52,6 +55,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
   const [copiedKey, setCopiedKey] = useState<'resume' | 'linkedin' | null>(null);
 
   const [editing, setEditing] = useState(false);
+  const [profileError, setProfileError] = useState('');
   const [name, setName] = useState(dna.name);
   const [degree, setDegree] = useState(dna.academic.degree);
   const [branch, setBranch] = useState(dna.academic.branch);
@@ -77,7 +81,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
 
   const [achTitle, setAchTitle] = useState('');
   const [achCategory, setAchCategory] = useState<AchievementItem['category']>('Technical');
-  const [achDate, setAchDate] = useState('Semester 3');
+  const [achDate, setAchDate] = useState('');
   const [achDesc, setAchDesc] = useState('');
   const [showAchForm, setShowAchForm] = useState(false);
 
@@ -100,12 +104,17 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
     setPortfolioUrl(dna.personalDetails?.portfolioUrl ?? '');
     setModePreference(dna.personalDetails?.modePreference ?? 'flexible');
     setTargetDate(dna.personalDetails?.targetDate ?? '');
+    setProfileError('');
     setEditing(true);
   };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedCgpa = Math.max(0, Math.min(10, Number(cgpa) || dna.academic.cgpa));
+    if ([githubUrl, linkedinUrl, portfolioUrl].some((url) => url.trim() && !safeWebUrl(url))) {
+      setProfileError('Use http or https profile links without embedded credentials.');
+      return;
+    }
+    const parsedCgpa = Math.max(0, Math.min(10, Number.isFinite(Number(cgpa)) ? Number(cgpa) : dna.academic.cgpa));
     const parsedHours = Math.max(0.5, Math.min(12, Number(studyHours) || dna.dailyStudyHours));
     updateBasicProfile({
       name: name.trim() || dna.name,
@@ -140,7 +149,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
     addAchievement({
       title: achTitle.trim(),
       category: achCategory,
-      dateLabel: achDate.trim() || 'Current Semester',
+      dateLabel: achDate.trim(),
       description: achDesc.trim() || 'Recorded in Career DNA.',
     });
     setAchTitle('');
@@ -188,7 +197,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 2000);
     } catch {
-      // ignore clipboard restrictions
+      setImportFeedback('Clipboard access is unavailable. Select the draft text or download the resume instead.');
     }
   };
 
@@ -238,7 +247,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
       />
 
       {importFeedback && (
-        <Card className="p-3 text-xs text-zinc-700 dark:text-zinc-300">{importFeedback}</Card>
+        <div role="status"><Card className="p-3 text-xs text-zinc-700 dark:text-zinc-300">{importFeedback}</Card></div>
       )}
 
       {/* Identity & Local Personal Details Card */}
@@ -258,6 +267,8 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                   </Badge>
                 </div>
 
+                {dna.guidance && <div className="flex flex-wrap gap-2"><Badge tone="slate">{STAGES[dna.guidance.stage]}</Badge><Badge tone="slate">{STREAMS[dna.guidance.stream]}</Badge><button type="button" onClick={() => onNavigate('discover')} className="text-xs text-indigo-700 underline dark:text-indigo-300">Review education preferences in Discover</button></div>}
+
                 {dna.personalDetails?.headline && (
                   <p className="text-sm text-zinc-700 dark:text-zinc-300">
                     {dna.personalDetails.headline}
@@ -273,7 +284,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                   <span>
                     CGPA:{' '}
                     <strong className="font-mono text-zinc-950 dark:text-zinc-100">
-                      {dna.academic.cgpa.toFixed(1)}
+                      {dna.academic.cgpa > 0 ? dna.academic.cgpa.toFixed(1) : 'Not provided'}
                     </strong>
                   </span>
                   <span>
@@ -304,9 +315,9 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                       {dna.personalDetails.phone}
                     </span>
                   )}
-                  {dna.personalDetails?.githubUrl && (
+                  {safeWebUrl(dna.personalDetails?.githubUrl) && (
                     <a
-                      href={dna.personalDetails.githubUrl}
+                      href={safeWebUrl(dna.personalDetails?.githubUrl)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
@@ -315,9 +326,9 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                       GitHub
                     </a>
                   )}
-                  {dna.personalDetails?.linkedinUrl && (
+                  {safeWebUrl(dna.personalDetails?.linkedinUrl) && (
                     <a
-                      href={dna.personalDetails.linkedinUrl}
+                      href={safeWebUrl(dna.personalDetails?.linkedinUrl)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
@@ -326,9 +337,9 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                       LinkedIn
                     </a>
                   )}
-                  {dna.personalDetails?.portfolioUrl && (
+                  {safeWebUrl(dna.personalDetails?.portfolioUrl) && (
                     <a
-                      href={dna.personalDetails.portfolioUrl}
+                      href={safeWebUrl(dna.personalDetails?.portfolioUrl)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
@@ -372,6 +383,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
               <Badge tone="emerald">Private to this browser</Badge>
             </div>
 
+            {profileError && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{profileError}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-xs">
                 <span className="font-medium text-zinc-700 dark:text-zinc-300">Full Name</span>
@@ -411,12 +423,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
               </label>
               <label className="space-y-1 text-xs">
                 <span className="font-medium text-zinc-700 dark:text-zinc-300">Academic Year</span>
-                <select value={year} onChange={(e) => setYear(e.target.value)} className={INPUT_CLASS}>
-                  <option value="First year">First year</option>
-                  <option value="Second year">Second year</option>
-                  <option value="Third year">Third year</option>
-                  <option value="Final year">Final year</option>
-                </select>
+                <input type="text" value={year} onChange={(e) => setYear(e.target.value)} placeholder="Class, year, semester, or completed stage" className={INPUT_CLASS} />
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 text-xs">
@@ -481,6 +488,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   <select
+                    aria-label="Preferred work mode"
                     value={modePreference ?? 'flexible'}
                     onChange={(e) =>
                       setModePreference(e.target.value as PersonalDetails['modePreference'])
@@ -494,6 +502,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                   </select>
                   <input
                     type="date"
+                    aria-label="Personal career target date"
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
                     className={INPUT_CLASS}
@@ -537,7 +546,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
                   type="text"
                   value={headline}
                   onChange={(e) => setHeadline(e.target.value)}
-                  placeholder="e.g., B.Tech CSE student focused on Backend & AI Systems"
+                  placeholder="Your current education, interests, and career direction"
                   className={INPUT_CLASS}
                 />
               </label>
@@ -671,6 +680,7 @@ export function ProfilePage({ onNavigate }: ProfilePageProps) {
         </Card>
       </div>
 
+      <ProfessionalPractice />
       {/* Track Interview Prep Checklist */}
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

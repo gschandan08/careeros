@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { GuidanceProfile } from '../guidance/types';
+import { changeEducationRoute, changeGuidance } from '../guidance/progress';
+import React, { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import { createBlankCareerDNA } from '../data/demoPersona';
 import { CareerDNAContext } from '../hooks/useCareerDNA';
 import type {
@@ -65,6 +67,8 @@ export interface CareerDNAContextValue {
   completeOnboarding: (payload: OnboardingPayload) => void;
   updateBasicProfile: (updates: BasicProfileUpdate) => void;
   updatePathwaySelection: (updates: Partial<AcademicPathwaySelection>) => void;
+  updateGuidance: (profile: GuidanceProfile) => void;
+  setEducationRoute: (routeId: string) => void;
   selectTargetTrack: (trackId: string, updateGoalToo?: boolean) => void;
   upsertSkill: (skill: SkillUpsertPayload) => void;
   removeSkill: (skillId: string) => void;
@@ -104,8 +108,11 @@ function makeActivity(action: string, module: AppRoute): ActivityLogItem {
 export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
   const [dna, setDna] = useState<CareerDNA>(() => loadCareerDNA());
 
+  // A read-only visit must not overwrite an existing backup with sanitized or fallback data.
+  const lastPersisted = useRef(dna);
   useEffect(() => {
-    saveCareerDNA(dna);
+    if (lastPersisted.current === dna) return;
+    if (saveCareerDNA(dna)) lastPersisted.current = dna;
   }, [dna]);
 
   const mutateDNA = useCallback(
@@ -158,6 +165,13 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
     },
     [mutateDNA]
   );
+
+  const updateGuidance = useCallback((profile: GuidanceProfile) => {
+    mutateDNA(prev => changeGuidance(prev, profile), 'Updated career exploration profile', 'discover');
+  }, [mutateDNA]);
+  const setEducationRoute = useCallback((routeId: string) => {
+    mutateDNA(prev => changeEducationRoute(prev, routeId), 'Selected an education route', 'roadmap');
+  }, [mutateDNA]);
 
   const selectTargetTrack = useCallback((trackId: string, updateGoalToo = false) => {
     setDna((prev) => {
@@ -450,6 +464,8 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
       completeOnboarding,
       updateBasicProfile,
       updatePathwaySelection,
+      updateGuidance,
+      setEducationRoute,
       selectTargetTrack,
       upsertSkill,
       removeSkill,
@@ -483,6 +499,8 @@ export function CareerDNAProvider({ children }: { children: React.ReactNode }) {
       completeOnboarding,
       updateBasicProfile,
       updatePathwaySelection,
+      updateGuidance,
+      setEducationRoute,
       selectTargetTrack,
       upsertSkill,
       removeSkill,
